@@ -482,6 +482,46 @@
   line-height: 1.45;
 }
 
+.ng-paper-authors {
+  font-size: 11px;
+  color: var(--ng-muted);
+  line-height: 1.45;
+}
+
+.ng-paper-doi {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--ng-teal-800);
+  background: rgba(224, 242, 241, 0.55);
+  border: 1px solid rgba(178, 223, 219, 0.7);
+  border-radius: 6px;
+  padding: 2px 7px;
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.ng-source-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 650;
+  background: var(--ng-gold-soft);
+  color: #6e501f;
+  border: 1px solid #e2d2b0;
+}
+
+.ng-source-tag.is-lab {
+  background: var(--ng-teal-50);
+  color: var(--ng-teal-800);
+  border-color: var(--ng-teal-100);
+}
+
+.ng-cite-count {
+  font-size: 10px;
+  color: var(--ng-muted);
+  font-weight: 600;
+}
+
 .ng-paper-summary {
   font-size: 12px;
   color: var(--ng-muted);

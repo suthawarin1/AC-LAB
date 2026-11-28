@@ -1,9 +1,9 @@
 /* ==========================================================================
-   Nong Genome (น้องจีโนม) — AI Research Assistant for The AC Lab (All Pages)
-   - Uses transparent cutout mascot logo (assets/nong-genome-logo.webp / .png)
-   - Grounded strictly in The AC Lab's real publication records (Zero Hallucination)
+   Nong Genome (น้อง Genome) — Free-Form AI & Live Lab-Member Research Search
+   - Pulls ALL lab researchers' names dynamically (team/site.json + CMS)
+   - Searches REAL publications & DOIs live via OpenAlex + Crossref + Lab Catalog
    - Connects securely to Gemini via Supabase Edge Function (nong-genome)
-   - Works across ALL pages: inline ask bar on Publications + floating assistant everywhere
+   - Uses transparent cutout mascot logo (assets/nong-genome-logo-128.png / .webp)
    ========================================================================== */
 (() => {
   'use strict';
@@ -11,7 +11,6 @@
   if (window.__ACLAB_NONG_GENOME_MOUNTED) return;
   window.__ACLAB_NONG_GENOME_MOUNTED = true;
 
-  // Automatically resolve root base URL from this script's own src (.../assets/nong-genome.js)
   const scriptSrc = document.currentScript?.src || document.querySelector('script[src*="nong-genome.js"]')?.src || '';
   let rootURL;
   try {
@@ -25,7 +24,7 @@
   };
 
   const DEFAULT_CONFIG = {
-    name: { th: 'น้องจีโนม', en: 'Nong Genome' },
+    name: { th: 'น้อง Genome', en: 'Nong Genome' },
     logo: assetURL('assets/nong-genome-logo-128.png'),
     logoLarge: assetURL('assets/nong-genome-logo.webp'),
     fallbackLogo: assetURL('assets/nong-genome-logo.png'),
@@ -33,93 +32,24 @@
       ? window.ACLabSupabase.url.replace(/\/$/, '') + '/functions/v1/nong-genome'
       : '',
     anonKey: window.ACLabSupabase?.key || '',
-    timeoutMs: 18000,
+    timeoutMs: 22000,
   };
 
   const cfg = { ...DEFAULT_CONFIG, ...(window.ACLabNongGenomeConfig || {}) };
 
-  const COPY = {
-    th: {
-      name: 'น้องจีโนม',
-      badge: 'AI ผู้ช่วยวิจัย · Gemini',
-      sub: 'ถามหางานวิจัย เปเปอร์ สารสำคัญ พืช หรือชื่อผู้แต่งของ The AC Lab ได้เลย',
-      placeholder: 'ถามน้องจีโนม เช่น มีเปเปอร์เรื่องมะเร็ง หรือจีโนมพลาสติดไหม?',
-      askBtn: 'ถามน้องจีโนม',
-      fabSub: 'AI ค้นหาวิจัยแล็บ',
-      drawerSub: 'ผู้ช่วย AI ค้นหางานวิจัย · The AC Lab',
-      modeGemini: 'เชื่อมต่อ Gemini AI แล้ว',
-      modeLocal: 'โหมดค้นหาคลังแล็บอัตโนมัติ',
-      papersCount: n => `ฐานข้อมูลเปเปอร์ ${n} เรื่อง`,
-      clear: 'ล้างบทสนทนา',
-      close: 'ปิดหน้าต่าง',
-      greeting: n =>
-        `สวัสดีครับ! ผมชื่อ "น้องจีโนม" ผู้ช่วยค้นหางานวิจัยของ The AC Lab\nตอนนี้ผมมีข้อมูลเปเปอร์ของแล็บทั้งหมด ${n} เรื่อง สามารถถามเรื่องชื่อพืช สารสำคัญ ปีตีพิมพ์ หรือชื่อผู้วิจัยได้เลยครับ`,
-      jumpBtn: 'ดูเปเปอร์นี้',
-      doiBtn: 'เปิด DOI ↗',
-      pdfBtn: 'PDF ↗',
-      copyCite: 'คัดลอกอ้างอิง APA',
-      copied: 'คัดลอกแล้ว ✓',
-      localFound: (n, q) => `น้องจีโนมพบงานวิจัยของ The AC Lab ที่เกี่ยวข้องกับ "${q}" จำนวน ${n} เรื่องครับ:`,
-      localNone: q =>
-        `ยังไม่พบเปเปอร์ที่ตรงกับ "${q}" โดยตรงในคลังของ The AC Lab ครับ แต่น้องจีโนมขอแนะนำผลงานล่าสุดของแล็บให้ลองดูแทนนะครับ:`,
-      quickPrompts: [
-        'เปเปอร์ล่าสุดปี 2025–2026 มีเรื่องอะไรบ้าง?',
-        'มีงานวิจัยเกี่ยวกับเซลล์มะเร็งหรือภูมิคุ้มกันไหม?',
-        'สรุปงานวิจัยด้านจีโนมพลาสติดของแล็บ',
-        'งานวิจัยเกี่ยวกับ Resveratrol และสารสกัดพืช',
-      ],
-    },
-    en: {
-      name: 'Nong Genome',
-      badge: 'AI Research Guide · Gemini',
-      sub: 'Ask about The AC Lab papers, plant species, compounds, methods or authors.',
-      placeholder: 'Ask Nong Genome, e.g. Any papers on cancer cells or plastid genomes?',
-      askBtn: 'Ask AI',
-      fabSub: 'AI Paper Assistant',
-      drawerSub: 'AI Research Assistant · The AC Lab',
-      modeGemini: 'Connected to Gemini AI',
-      modeLocal: 'Smart Lab Catalog Mode',
-      papersCount: n => `${n} lab papers indexed`,
-      clear: 'Clear chat',
-      close: 'Close',
-      greeting: n =>
-        `Hi! I'm Nong Genome, The AC Lab's AI research guide.\nI currently index ${n} publications from our lab. Ask me about plant species, bioactive compounds, methods, years or authors!`,
-      jumpBtn: 'View paper',
-      doiBtn: 'DOI ↗',
-      pdfBtn: 'PDF ↗',
-      copyCite: 'Copy APA citation',
-      copied: 'Copied ✓',
-      localFound: (n, q) => `I found ${n} AC Lab publication${n > 1 ? 's' : ''} matching "${q}":`,
-      localNone: q =>
-        `I couldn't find an exact match for "${q}" in our current catalog. Here are the lab's latest publications instead:`,
-      quickPrompts: [
-        'What are the latest 2025–2026 publications?',
-        'Which papers study cancer cells or immunity?',
-        'Summarize the lab’s plastid genome studies',
-        'Papers on Resveratrol and plant extracts',
-      ],
-    },
-  };
-
-  const SYNONYMS = [
-    ['มะเร็ง', 'cancer', 'prostate', 'tumor', 'anticancer'],
-    ['ภูมิคุ้มกัน', 'immunity', 'immune', 'boost', 'cyp450'],
-    ['จีโนม', 'พลาสติด', 'ดีเอ็นเอ', 'genome', 'plastid', 'plastome', 'dna', 'genomics', 'genetic'],
-    ['มะเขือ', 'มะเขือขน', 'solanum', 'eggplant', 'lasiocarpum'],
-    ['เสลดพังพอน', 'อังกาบ', 'barleria', 'barlerin', 'verbascoside'],
-    ['ติ้ว', 'เรสเวอราทรอล', 'cratoxylum', 'resveratrol'],
-    ['ยอ', 'ลูกยอ', 'คอลลาเจน', 'morinda', 'noni', 'collagen', 'fibroblast', 'qrt-pcr'],
-    ['เอนไซม์', 'ไขมัน', 'ตับอ่อน', 'enzyme', 'lipase', 'cholesterol', 'esterase', 'pancreatic'],
-    ['พฤกษเคมี', 'สารสกัด', 'phytochemistry', 'extract', 'compound', 'natural'],
-    ['เซลล์', 'ยีน', 'cell', 'gene', 'molecular', 'cell-biology'],
-    ['อรุณรัตน์', 'อ.อรุณรัตน์', 'ศ.อรุณรัตน์', 'arunrat', 'chaveerach'],
-    ['รุ่งลาวัลย์', 'runglawan', 'sudmoon'],
-    ['ธวัดชัย', 'tawatchai', 'tanee'],
-    ['สานิตย์', 'sanit', 'kaewdaungdee'],
-    ['ล่าสุด', 'ใหม่', 'latest', 'recent', 'newest', '2026', '2025'],
+  // Core AC Lab researchers seed (automatically merged with team/site.json & live CMS!)
+  const SEED_MEMBERS = [
+    { id: 'arunrat', group: 'pi', en: 'Arunrat Chaveerach', th: 'อรุณรัตน์ ฉวีราช', aliases: ['อรุณรัตน์', 'ฉวีราช', 'อ.อรุณรัตน์', 'ศ.อรุณรัตน์', 'chaveerach', 'arunrat'] },
+    { id: 'tawatchai', group: 'pi', en: 'Tawatchai Tanee', th: 'ธวัดชัย ธานี', aliases: ['ธวัดชัย', 'ธานี', 'อ.ธวัดชัย', 'รศ.ธวัดชัย', 'tanee', 'tawatchai'] },
+    { id: 'runglawan', group: 'pi', en: 'Runglawan Sudmoon', th: 'รุ่งลาวัลย์ สุดมูล', aliases: ['รุ่งลาวัลย์', 'สุดมูล', 'อ.รุ่งลาวัลย์', 'ผศ.รุ่งลาวัลย์', 'sudmoon', 'runglawan'] },
+    { id: 'sanit', group: 'collaboration', en: 'Sanit Kaewdaungdee', th: 'สานิตย์ แก้วดวงดี', aliases: ['สานิตย์', 'แก้วดวงดี', 'kaewdaungdee', 'sanit'] },
+    { id: 'nisachon', group: 'collaboration', en: 'Nisachon Jangpromma', th: 'นิศาชล แจ้งพรมมา', aliases: ['นิศาชล', 'แจ้งพรมมา', 'jangpromma', 'nisachon'] },
+    { id: 'sakda', group: 'collaboration', en: 'Sakda Daduang', th: 'ศักดา ดาดวง', aliases: ['ศักดา', 'ดาดวง', 'daduang', 'sakda'] },
+    { id: 'yannick', group: 'collaboration', en: 'Yannick D. Benoit', th: '', aliases: ['yannick', 'benoit'] },
+    { id: 'shiou-yih', group: 'collaboration', en: 'Shiou Yih Lee', th: '', aliases: ['shiou', 'shiou yih'] },
   ];
 
-  // Built-in minimal seed so Nong Genome works even on file:// pages without fetch
+  // Built-in AC Lab featured papers seed
   const SEED_PAPERS = [
     {
       id: 'hairy-fruited-eggplant-2026',
@@ -186,13 +116,110 @@
     }
   ];
 
+  // Thai -> English scientific keywords for live OpenAlex/Crossref database queries
+  const TH_TO_EN_TERMS = [
+    [/มะเร็งต่อมลูกหมาก/g, 'prostate cancer'],
+    [/มะเร็ง/g, 'cancer'],
+    [/ภูมิคุ้มกัน/g, 'immunity'],
+    [/จีโนมคลอโรพลาสต์|คลอโรพลาสต์/g, 'chloroplast genome'],
+    [/จีโนมพลาสติด|พลาสติด/g, 'plastid genome'],
+    [/จีโนม/g, 'genome'],
+    [/ดีเอ็นเอบาร์โค้ด|บาร์โค้ด/g, 'DNA barcode'],
+    [/ดีเอ็นเอ/g, 'DNA'],
+    [/วิวัฒนาการ|อนุกรมวิธาน/g, 'phylogenetic taxonomy'],
+    [/มะเขือขน|มะเขือ/g, 'Solanum'],
+    [/เสลดพังพอน|อังกาบ/g, 'Barleria'],
+    [/ติ้ว|เรสเวอราทรอล/g, 'Cratoxylum resveratrol'],
+    [/ลูกยอ|ต้นยอ|ยอ/g, 'Morinda citrifolia'],
+    [/คอลลาเจน/g, 'collagen'],
+    [/กัญชา/g, 'Cannabis'],
+    [/ขิง|ข่า|กระชาย|ขมิ้น/g, 'Zingiberaceae'],
+    [/พริกไทย|ชะพลู|พลู/g, 'Piper'],
+    [/ความเป็นพิษ|พิษวิทยา/g, 'toxicity cytotoxicity'],
+    [/สารสกัด|พฤกษเคมี/g, 'extract phytochemical'],
+    [/สมุนไพร/g, 'medicinal plant'],
+    [/ต้านอนุมูลอิสระ/g, 'antioxidant'],
+    [/เอนไซม์|ไขมัน/g, 'lipase enzyme'],
+    [/นาโน/g, 'nanoparticle'],
+    [/นิติวิทยาศาสตร์/g, 'forensic'],
+    [/โปรตีโอมิกส์|โปรตีน/g, 'proteomics protein'],
+    [/ออร์แกนอยด์/g, 'organoid'],
+    [/พืช/g, 'plant'],
+  ];
+
+  const COPY = {
+    th: {
+      name: 'น้อง Genome',
+      badge: 'AI ค้นหาวิจัย · Live DOI + Gemini',
+      sub: 'ดึงชื่อคนในแล็บค้นหางานวิจัยจริง + DOI สดจากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลัง The AC Lab',
+      placeholder: 'ถามอิสระ เช่น หางานวิจัย อ.อรุณรัตน์ เรื่อง DNA barcode หรือ เปเปอร์ของรุ่งลาวัลย์ พร้อม DOI...',
+      askBtn: 'ค้นหา / ถาม',
+      fabSub: 'AI ค้นหางานวิจัย + DOI',
+      drawerSub: 'AI ค้นหางานวิจัยจากชื่อคนในแล็บ · The AC Lab',
+      modeGemini: 'เชื่อมต่อ Gemini AI + Live DOI',
+      modeLive: 'ค้นหาสด OpenAlex/Crossref (ดึง DOI จริง)',
+      papersCount: (p, m) => `ทีม ${m} คน · คลังเว็บ ${p} เรื่อง + ค้น DOI สด`,
+      clear: 'ล้างบทสนทนา',
+      close: 'ปิดหน้าต่าง',
+      greeting: (p, m) =>
+        `สวัสดีครับ! ผมชื่อ "น้อง Genome" ผู้ช่วยค้นหางานวิจัยของ The AC Lab\nผมดึงรายชื่อนักวิจัยในแล็บทั้ง ${m} ท่านไปค้นหาเปเปอร์จริงพร้อม DOI สดๆ จากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังแล็บ (${p} เรื่อง) ได้ทันทีครับ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อวิจัยที่สนใจได้เลยครับ!`,
+      jumpBtn: 'ดูบนหน้าเว็บ',
+      doiBtn: 'เปิด DOI ↗',
+      pdfBtn: 'PDF ↗',
+      copyCite: 'คัดลอก APA',
+      copyDoi: 'คัดลอก DOI',
+      copied: 'คัดลอกแล้ว ✓',
+      liveBadge: 'ค้นสด · OpenAlex',
+      crossrefBadge: 'ค้นสด · Crossref',
+      labBadge: 'คลัง The AC Lab',
+      quickPrompts: [
+        'หางานวิจัยของ ศ. ดร. อรุณรัตน์ พร้อม DOI',
+        'งานวิจัยด้าน DNA barcode หรือจีโนมของคนในแล็บ',
+        'เปเปอร์ของ รศ. ดร. ธวัดชัย และ ผศ. ดร. รุ่งลาวัลย์',
+        'แล็บ The AC Lab ทำวิจัยด้านไหนบ้าง?',
+      ],
+    },
+    en: {
+      name: 'Nong Genome',
+      badge: 'AI Research · Live DOI + Gemini',
+      sub: 'Searches live academic databases (OpenAlex / Crossref) across all AC Lab researchers and pulls verified DOIs.',
+      placeholder: 'Ask freely, e.g. Papers by Arunrat Chaveerach on DNA barcode with DOIs...',
+      askBtn: 'Search / Ask',
+      fabSub: 'AI Paper & DOI Finder',
+      drawerSub: 'Live Lab-Member Paper & DOI Finder · The AC Lab',
+      modeGemini: 'Gemini AI + Live DOI Active',
+      modeLive: 'Live OpenAlex/Crossref DOI Search',
+      papersCount: (p, m) => `${m} lab members · ${p} web + Live DOI`,
+      clear: 'Clear chat',
+      close: 'Close',
+      greeting: (p, m) =>
+        `Hi! I'm Nong Genome, The AC Lab's AI research assistant.\nI automatically use our ${m} lab researchers' names to search real peer-reviewed publications and pull verified DOIs live from OpenAlex & Crossref, alongside our ${p} featured web papers!`,
+      jumpBtn: 'View on page',
+      doiBtn: 'Open DOI ↗',
+      pdfBtn: 'PDF ↗',
+      copyCite: 'Copy APA',
+      copyDoi: 'Copy DOI',
+      copied: 'Copied ✓',
+      liveBadge: 'Live · OpenAlex',
+      crossrefBadge: 'Live · Crossref',
+      labBadge: 'AC Lab Catalog',
+      quickPrompts: [
+        'Find papers by Arunrat Chaveerach with DOIs',
+        'Lab publications on DNA barcode or chloroplast genome',
+        'Papers by Tawatchai Tanee & Runglawan Sudmoon',
+        'What does The AC Lab research?',
+      ],
+    },
+  };
+
   const state = {
     lang: document.documentElement.lang === 'en' ? 'en' : 'th',
     papers: [...SEED_PAPERS],
+    members: [...SEED_MEMBERS],
     history: [],
     open: false,
     loading: false,
-    mode: 'local',
+    mode: 'live',
   };
 
   const t = () => COPY[state.lang] || COPY.th;
@@ -202,6 +229,12 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
+
+  function detectReplyLang(query) {
+    if (/[\u0E00-\u0E7F]/.test(query)) return 'th';
+    if (/[a-zA-Z]/.test(query)) return 'en';
+    return state.lang;
+  }
 
   function makeAvatar(cls = 'ng-avatar', large = false) {
     const img = el('img', cls);
@@ -214,22 +247,46 @@
     return img;
   }
 
-  function readPapersFromPage() {
+  function normalizeMemberList(rawMembers) {
+    if (!Array.isArray(rawMembers)) return;
+    const byId = new Map(state.members.map(m => [m.id, m]));
+    for (const m of rawMembers) {
+      if (!m || m.visible === false) continue;
+      const en = String(m.name?.en || '').trim();
+      const th = String(m.name?.th || '').trim();
+      // Only include real full names (at least 2 words in EN) for academic DB author search
+      if (en.split(/\s+/).length < 2) continue;
+      const tokens = new Set(
+        [...en.toLowerCase().split(/\s+/), ...th.toLowerCase().split(/\s+/)]
+          .filter(s => s.length >= 3)
+      );
+      const existing = byId.get(m.id);
+      const aliases = [...new Set([...(existing?.aliases || []), ...tokens])];
+      byId.set(m.id, { id: m.id, group: m.group || 'researcher', en, th, aliases });
+    }
+    state.members = [...byId.values()];
+  }
+
+  function readDataFromPage() {
     try {
       const pubRaw = document.getElementById('publication-config')?.textContent;
       if (pubRaw) {
         const parsed = JSON.parse(pubRaw);
-        if (Array.isArray(parsed.papers) && parsed.papers.length) {
-          state.papers = parsed.papers;
-          return;
-        }
+        if (Array.isArray(parsed.papers) && parsed.papers.length) state.papers = parsed.papers;
+      }
+      const teamRaw = document.getElementById('team-config')?.textContent;
+      if (teamRaw) {
+        const parsed = JSON.parse(teamRaw);
+        normalizeMemberList(parsed.members);
       }
       const snapRaw = document.getElementById('aclab-public-snapshot')?.textContent;
       if (snapRaw) {
         const snap = JSON.parse(snapRaw);
-        const snapPapers = snap?.publication?.content?.papers;
-        if (Array.isArray(snapPapers) && snapPapers.length) {
-          state.papers = snapPapers;
+        if (Array.isArray(snap?.publication?.content?.papers) && snap.publication.content.papers.length) {
+          state.papers = snap.publication.content.papers;
+        }
+        if (Array.isArray(snap?.team?.content?.members)) {
+          normalizeMemberList(snap.team.content.members);
         }
       }
     } catch (_) {}
@@ -247,6 +304,16 @@
       })
       .catch(() => {});
 
+    fetch(assetURL('team/site.json'))
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (Array.isArray(data?.members)) {
+          normalizeMemberList(data.members);
+          updateCounts();
+        }
+      })
+      .catch(() => {});
+
     if (window.ACLabData?.load) {
       window.ACLabData.load('publication')
         .then(data => {
@@ -256,191 +323,384 @@
           }
         })
         .catch(() => {});
+      window.ACLabData.load('team')
+        .then(data => {
+          if (Array.isArray(data?.members)) {
+            normalizeMemberList(data.members);
+            updateCounts();
+          }
+        })
+        .catch(() => {});
     }
+  }
+
+  function cleanDOI(raw) {
+    return String(raw || '').trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '');
   }
 
   function formatAPA(paper) {
-    const authors = Array.isArray(paper.authors) ? paper.authors.join(', ') : '';
+    const authors = Array.isArray(paper.authors) ? paper.authors.slice(0, 8).join(', ') + (paper.authors.length > 8 ? ', et al.' : '') : '';
     const yr = paper.year ? `(${paper.year}). ` : '';
     const ref = paper.reference ? `, ${paper.reference}` : '';
-    const doi = paper.doi ? ` https://doi.org/${String(paper.doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '')}` : '';
-    return `${authors} ${yr}${paper.title}. ${paper.journal || ''}${ref}.${doi}`.replace(/\s+/g, ' ').trim();
+    const doi = cleanDOI(paper.doi);
+    const doiPart = doi ? ` https://doi.org/${doi}` : '';
+    return `${authors} ${yr}${paper.title}. ${paper.journal || ''}${ref}.${doiPart}`.replace(/\s+/g, ' ').trim();
   }
 
-  function detectReplyLang(query) {
-    if (/[\u0E00-\u0E7F]/.test(query)) return 'th';
-    if (/[a-zA-Z]/.test(query)) return 'en';
-    return state.lang;
+  function reconstructAbstract(inverted) {
+    if (!inverted || typeof inverted !== 'object') return '';
+    const words = [];
+    for (const [word, positions] of Object.entries(inverted)) {
+      if (!Array.isArray(positions)) continue;
+      for (const pos of positions) words[pos] = word;
+    }
+    const text = words.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    return text.length > 210 ? text.slice(0, 207) + '…' : text;
   }
 
-  function localSearch(query) {
-    const q = String(query || '').toLowerCase().trim();
-    const rLang = detectReplyLang(query);
-    const L = COPY[rLang] || COPY.th;
+  // Detect which lab members the user specifically asked about
+  function detectMentionedMembers(query) {
+    const q = String(query || '').toLowerCase();
+    return state.members.filter(m =>
+      m.aliases.some(alias => alias.length >= 3 && q.includes(alias.toLowerCase())) ||
+      (m.en && q.includes(m.en.toLowerCase())) ||
+      (m.th && q.includes(m.th.toLowerCase()))
+    );
+  }
 
-    // 1. Conversational & Lab Info Intents (handles natural Thai/EN questions + minor typos)
-    if (/ทำอ[ะั]?พ?ไร|ทำไรได้|ช่วยอ[ะั]?พ?ไร|ช่วยไร|สามารถทำ|คือใคร|แนะนำตัว|สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|what can you do|who are you|help me|\bhello\b|\bhi\b|\bhey\b/i.test(q) && !/(?:แล็บ|แลป|เเล็บ|เเลป)/i.test(q)) {
-      return {
-        answer: rLang === 'th'
-          ? `สวัสดีครับ! ผมชื่อ "น้องจีโนม" ผู้ช่วย AI ของห้องปฏิบัติการ The AC Lab มหาวิทยาลัยขอนแก่นครับ\n\nสิ่งที่น้องจีโนมช่วยคุณได้:\n• ค้นหาและสรุปเปเปอร์วิจัยของแล็บ (ตอนนี้มี ${state.papers.length} เรื่อง) จากชื่อพืช สารสำคัญ ปีตีพิมพ์ หรือชื่อผู้วิจัย\n• เปิดลิงก์ DOI / ดาวน์โหลด PDF และคัดลอกอ้างอิงแบบ APA ได้ในคลิกเดียว\n• แนะนำข้อมูลห้องแล็บ แนวทางวิจัย 3 ด้านหลัก ทีมอาจารย์ และช่องทางติดต่อ\n\nลองกดคำถามด้านล่าง หรือพิมพ์หัวข้อที่สนใจได้เลยครับ!`
-          : `Hi! I'm Nong Genome, the AI research assistant for The AC Lab at Khon Kaen University.\n\nHere's what I can help you with:\n• Search & summarize The AC Lab's publications (${state.papers.length} papers indexed) by plant species, compounds, methods, year or author\n• Open DOI / PDF links and copy APA citations in one click\n• Share lab info, our 3 research areas, faculty team and contact details\n\nTry one of the questions below or ask me anything!`,
-        matchedPaperIds: [],
-        followUpQuestions: L.quickPrompts.slice(0, 3),
-        source: 'local',
-      };
-    }
-
-    if (/ติดต่อ|ที่อยู่|อยู่ไหน|อยู่ที|อีเมล|email|contact|address|location|campus|sc\.?03/i.test(q)) {
-      return {
-        answer: rLang === 'th'
-          ? 'ติดต่อ The AC Lab ได้ที่:\n• อีเมล: raccha@kku.ac.th\n• ที่อยู่: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น จ.ขอนแก่น 40002\n\nหากสนใจร่วมวิจัย ฝึกงาน หรือสอบถามเรื่องเปเปอร์ สามารถส่งอีเมลติดต่อห้องแล็บได้เลยครับ'
-          : 'You can reach The AC Lab at:\n• Email: raccha@kku.ac.th\n• Location: Room 3124, 1st Floor, SC.03 Building, Faculty of Science, Khon Kaen University, Khon Kaen 40002, Thailand.',
-        matchedPaperIds: [],
-        followUpQuestions: rLang === 'th'
-          ? ['ทีมอาจารย์ของแล็บมีใครบ้าง?', 'เปเปอร์ล่าสุดปี 2025–2026 มีเรื่องอะไรบ้าง?']
-          : ['Who leads The AC Lab?', 'What are the latest 2025–2026 publications?'],
-        source: 'local',
-      };
-    }
-
-    if (/หัวหน้าแล็บ|หัวหน้าทีม|อาจารย์.*ใคร|ทีมวิจัย|สมาชิก|who leads|principal investigator|\bteam\b|faculty/i.test(q)) {
-      return {
-        answer: rLang === 'th'
-          ? 'คณาจารย์หัวหน้าทีมวิจัย (Principal Investigators) ของ The AC Lab ได้แก่:\n1. ศ. ดร. อรุณรัตน์ ฉวีราช (Lead PI · สาขาชีววิทยา คณะวิทยาศาสตร์ มข.)\n2. รศ. ดร. ธวัดชัย ธานี (คณะสิ่งแวดล้อมและทรัพยากรศาสตร์ มมส.)\n3. ผศ. ดร. รุ่งลาวัลย์ สุดมูล (คณะนิติศาสตร์ มข.)\n\nพร้อมเครือข่ายคณาจารย์ผู้ร่วมวิจัยทั้งในไทย แคนาดา และมาเลเซีย สามารถดูอันดับและรายละเอียดเต็มได้ที่หน้า The Team ครับ'
-          : 'The AC Lab is led by Principal Investigators:\n1. Prof. Dr. Arunrat Chaveerach (Lead PI · Faculty of Science, KKU)\n2. Assoc. Prof. Dr. Tawatchai Tanee (Mahasarakham University)\n3. Asst. Prof. Dr. Runglawan Sudmoon (Khon Kaen University)\n\nAlongside national and international collaborators in Canada and Malaysia — explore the full ranked directory on The Team page.',
-        matchedPaperIds: state.papers.slice(0, 2).map(p => p.id),
-        followUpQuestions: L.quickPrompts.slice(0, 2),
-        source: 'local',
-      };
-    }
-
-    if (/เกี่ยวกับ(?:แล็บ|แลป|เเล็บ|เเลป)|(?:แล็บ|แลป|เเล็บ|เเลป).*ทำ|วิจัยด้านไหน|ทำวิจัย|about the lab|what does.*lab do|research area/i.test(q)) {
-      return {
-        answer: rLang === 'th'
-          ? 'The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น) ดำเนินงานวิจัยเชื่อมโยง 3 ศาสตร์หลักครับ:\n1. จีโนมิกส์พืช (Plant Genomics) — จีโนมคลอโรพลาสต์ เครื่องหมายพันธุกรรม และวิวัฒนาการ\n2. พฤกษเคมี (Phytochemistry) — สารสกัดและสารออกฤทธิ์จากพืชธรรมชาติ\n3. ชีวการแพทย์ (Biomedical Research) — ฤทธิ์ทางชีวภาพ ความเป็นพิษ และกลไกระดับเซลล์/ยีน'
-          : 'The AC Lab at Khon Kaen University connects three core research areas:\n1. Plant Genomics — chloroplast genomes, DNA markers & phylogenetics\n2. Phytochemistry — plant-derived natural compounds & chemical profiling\n3. Biomedical Research — bioactivity, toxicity testing & molecular mechanisms.',
-        matchedPaperIds: state.papers.slice(0, 3).map(p => p.id),
-        followUpQuestions: L.quickPrompts.slice(1, 3),
-        source: 'local',
-      };
-    }
-
-    if (/ทั้งหมด|กี่เรื่อง|มีเปเปอร์อะไรบ้าง|รายชื่อเปเปอร์|all papers|list.*papers|how many papers/i.test(q)) {
-      const sorted = [...state.papers].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
-      return {
-        answer: rLang === 'th'
-          ? `ตอนนี้ในคลังข้อมูลของ The AC Lab มีผลงานวิจัยทั้งหมด ${sorted.length} เรื่อง (ปี 2022–2026) น้องจีโนมคัดมาให้ดูทั้งหมดด้านล่างนี้ครับ:`
-          : `The AC Lab currently has ${sorted.length} indexed publications (2022–2026). Here they are:`,
-        matchedPaperIds: sorted.map(p => p.id),
-        followUpQuestions: L.quickPrompts.slice(1, 3),
-        source: 'local',
-      };
-    }
-
-    // 2. Research Paper Keyword + Bilingual Synonym Search
-    const expanded = new Set(q.split(/[\s,?.!–-]+/).filter(w => w.length >= 2));
-    for (const group of SYNONYMS) {
-      if (group.some(term => q.includes(term))) {
-        group.forEach(term => expanded.add(term));
+  // Extract English topic keywords from Thai/English query (stripping member names & filler words)
+  function extractTopicKeywords(query, mentionedMembers) {
+    let s = String(query || '').toLowerCase();
+    for (const m of mentionedMembers) {
+      for (const a of [m.en, m.th, ...m.aliases]) {
+        if (a && a.length >= 2) s = s.split(a.toLowerCase()).join(' ');
       }
     }
+    for (const [re, en] of TH_TO_EN_TERMS) {
+      s = s.replace(re, ' ' + en + ' ');
+    }
+    // Remove Thai filler words & common English stopwords
+    s = s.replace(/[\u0E00-\u0E7F]+/g, ' ');
+    const stop = new Set([
+      'find', 'search', 'paper', 'papers', 'research', 'study', 'studies', 'article', 'articles',
+      'publication', 'publications', 'lab', 'aclab', 'with', 'doi', 'dois', 'from', 'about',
+      'by', 'of', 'the', 'and', 'for', 'in', 'on', 'all', 'list', 'show', 'give', 'me', 'any', 'what', 'which', 'are'
+    ]);
+    const tokens = s.split(/[^a-z0-9-]+/).filter(w => w.length >= 2 && !stop.has(w));
+    return [...new Set(tokens)].slice(0, 5).join(' ');
+  }
 
-    const wantLatest = /ล่าสุด|ใหม่|latest|recent|newest/i.test(q);
-    const scored = state.papers.map(paper => {
-      const hay = [
-        paper.title,
-        (paper.authors || []).join(' '),
-        paper.journal,
-        String(paper.year || ''),
-        paper.doi,
-        (paper.topics || []).join(' '),
-        paper.summary?.th,
-        paper.summary?.en,
-      ].join(' ').toLowerCase();
-
-      let score = 0;
-      if (q && hay.includes(q)) score += 12;
-      for (const token of expanded) {
-        if (hay.includes(token)) score += token.length >= 4 ? 4 : 2;
-      }
-      if (wantLatest && Number(paper.year) >= 2025) score += 8;
-      return { paper, score };
+  // Verify at least one author matches a target lab member (prevents false positives!)
+  function matchesLabAuthor(authors, targetMembers) {
+    const hay = (authors || []).join(' | ').toLowerCase();
+    return targetMembers.some(m => {
+      const parts = m.en.toLowerCase().split(/\s+/).filter(p => p.length >= 3);
+      const last = parts[parts.length - 1];
+      const first = parts[0];
+      if (!last) return false;
+      // Check surname match; for common surnames like "lee", require first name too
+      if (last.length <= 4) return hay.includes(last) && hay.includes(first);
+      return hay.includes(last);
     });
+  }
 
-    const matches = scored
-      .filter(x => x.score > 0)
-      .sort((a, b) => b.score - a.score || (Number(b.paper.year) || 0) - (Number(a.paper.year) || 0))
-      .slice(0, 4)
-      .map(x => x.paper);
+  // Live OpenAlex Search across lab members + optional topic
+  async function searchOpenAlex(authorQuery, topic, targetMembers, perPage = 10) {
+    const q = [authorQuery, topic].filter(Boolean).join(' ').trim();
+    const url = new URL('https://api.openalex.org/works');
+    url.searchParams.set('search', q);
+    url.searchParams.set('per-page', String(perPage));
+    url.searchParams.set('sort', topic ? 'relevance_score:desc' : 'publication_year:desc');
+    url.searchParams.set('select', 'id,doi,title,publication_year,cited_by_count,primary_location,authorships,open_access,abstract_inverted_index');
 
-    if (matches.length) {
-      return {
-        answer: L.localFound(matches.length, query),
-        matchedPaperIds: matches.map(p => p.id),
-        followUpQuestions: [],
-        source: 'local',
-      };
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(9000) });
+    if (!res.ok) throw new Error('OpenAlex HTTP ' + res.status);
+    const data = await res.json();
+    const results = [];
+    for (const w of data?.results || []) {
+      const authors = (w.authorships || []).map(a => a?.author?.display_name).filter(Boolean);
+      if (!matchesLabAuthor(authors, targetMembers)) continue;
+      const doi = cleanDOI(w.doi);
+      const journal = w.primary_location?.source?.display_name || '';
+      const pdf = w.open_access?.oa_url || w.primary_location?.pdf_url || '';
+      const abs = reconstructAbstract(w.abstract_inverted_index);
+      results.push({
+        id: 'oa-' + (doi || w.id || Math.random().toString(36).slice(2)),
+        title: w.title || 'Untitled',
+        authors,
+        journal,
+        year: w.publication_year || '',
+        doi,
+        pdf,
+        citedBy: typeof w.cited_by_count === 'number' ? w.cited_by_count : null,
+        summary: { en: abs, th: abs },
+        sourceTag: 'openalex',
+      });
+    }
+    return results;
+  }
+
+  // Live Crossref Search backup (great for exact author + DOI lookup)
+  async function searchCrossref(authorName, topic, targetMembers, rows = 8) {
+    const url = new URL('https://api.crossref.org/works');
+    url.searchParams.set('query.author', authorName);
+    if (topic) url.searchParams.set('query.bibliographic', topic);
+    url.searchParams.set('rows', String(rows));
+    url.searchParams.set('sort', topic ? 'score' : 'published');
+    url.searchParams.set('order', 'desc');
+
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(9000) });
+    if (!res.ok) throw new Error('Crossref HTTP ' + res.status);
+    const data = await res.json();
+    const results = [];
+    for (const item of data?.message?.items || []) {
+      const authors = (item.author || []).map(a => [a.given, a.family].filter(Boolean).join(' ')).filter(Boolean);
+      if (!matchesLabAuthor(authors, targetMembers)) continue;
+      const doi = cleanDOI(item.DOI);
+      const title = Array.isArray(item.title) ? item.title[0] : (item.title || '');
+      if (!title) continue;
+      const year = item.issued?.['date-parts']?.[0]?.[0] || item.published?.['date-parts']?.[0]?.[0] || '';
+      const journal = Array.isArray(item['container-title']) ? item['container-title'][0] : '';
+      results.push({
+        id: 'cr-' + (doi || Math.random().toString(36).slice(2)),
+        title,
+        authors,
+        journal,
+        year,
+        doi,
+        pdf: '',
+        citedBy: typeof item['is-referenced-by-count'] === 'number' ? item['is-referenced-by-count'] : null,
+        summary: { en: '', th: '' },
+        sourceTag: 'crossref',
+      });
+    }
+    return results;
+  }
+
+  // Deduplicate papers by DOI or normalized title (preserving AC Lab local catalog metadata first!)
+  function mergePapers(localList, liveList) {
+    const out = [];
+    const seenDoi = new Set();
+    const seenTitle = new Set();
+    const normTitle = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 70);
+
+    for (const p of [...localList, ...liveList]) {
+      const d = cleanDOI(p.doi).toLowerCase();
+      const nt = normTitle(p.title);
+      if (d && seenDoi.has(d)) continue;
+      if (nt && seenTitle.has(nt)) continue;
+      if (d) seenDoi.add(d);
+      if (nt) seenTitle.add(nt);
+      out.push(p);
+    }
+    return out;
+  }
+
+  // Search local catalog + LIVE OpenAlex/Crossref using lab members' names
+  async function liveLabResearchSearch(query, rLang) {
+    const L = COPY[rLang] || COPY.th;
+    const mentioned = detectMentionedMembers(query);
+    const topic = extractTopicKeywords(query, mentioned);
+    const yearMatch = query.match(/\b(20\d{2})\b/);
+    const filterYear = yearMatch ? Number(yearMatch[1]) : null;
+
+    // 1. Score local catalog papers first
+    const qLower = query.toLowerCase();
+    const topicWords = topic.split(/\s+/).filter(Boolean);
+    const localHits = state.papers.filter(p => {
+      const hay = [p.title, (p.authors || []).join(' '), p.journal, String(p.year || ''), p.doi, (p.topics || []).join(' '), p.summary?.th, p.summary?.en].join(' ').toLowerCase();
+      const memberOk = !mentioned.length || matchesLabAuthor(p.authors, mentioned);
+      const yearOk = !filterYear || Number(p.year) === filterYear;
+      const topicOk = !topicWords.length || topicWords.some(w => hay.includes(w));
+      return memberOk && yearOk && (topicOk || (mentioned.length && !topicWords.length) || hay.includes(qLower));
+    }).map(p => ({ ...p, sourceTag: 'lab' }));
+
+    // 2. Query live OpenAlex (+ Crossref fallback) using lab member names!
+    // If specific member(s) mentioned -> query those members. Otherwise -> query top PIs + core lab authors!
+    const queryTargets = mentioned.length
+      ? mentioned.slice(0, 3)
+      : state.members.filter(m => m.group === 'pi').slice(0, 3);
+    const verifyTargets = mentioned.length ? mentioned : state.members;
+
+    let liveHits = [];
+    if (['http:', 'https:'].includes(location.protocol)) {
+      const tasks = queryTargets.map(m =>
+        searchOpenAlex(m.en, topic, verifyTargets, mentioned.length ? 10 : 6)
+          .catch(() => searchCrossref(m.en, topic, verifyTargets, 6).catch(() => []))
+      );
+      const settled = await Promise.all(tasks);
+      liveHits = settled.flat();
+      // If OpenAlex returned nothing for a specific member, try Crossref directly
+      if (!liveHits.length && queryTargets.length) {
+        const cr = await Promise.all(
+          queryTargets.slice(0, 2).map(m => searchCrossref(m.en, topic, verifyTargets, 8).catch(() => []))
+        );
+        liveHits = cr.flat();
+      }
     }
 
-    const latest = [...state.papers]
-      .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0))
-      .slice(0, 2);
+    if (filterYear) {
+      liveHits = liveHits.filter(p => Number(p.year) === filterYear);
+    }
+
+    const merged = mergePapers(localHits, liveHits)
+      .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || (b.citedBy || 0) - (a.citedBy || 0))
+      .slice(0, 8);
+
+    const whoNames = mentioned.length
+      ? mentioned.map(m => (rLang === 'th' && m.th ? m.th : m.en)).join(', ')
+      : (rLang === 'th' ? 'นักวิจัยของ The AC Lab' : 'The AC Lab researchers');
+
+    if (merged.length) {
+      const liveCount = merged.filter(p => p.sourceTag !== 'lab').length;
+      const doiCount = merged.filter(p => cleanDOI(p.doi)).length;
+      const answer = rLang === 'th'
+        ? `น้อง Genomeดึงชื่อ ${whoNames} ไปค้นหางานวิจัย${topic ? ` (คำค้น: "${topic}")` : ''} พบทั้งหมด ${merged.length} เรื่อง (มี DOI ยืนยัน ${doiCount} เรื่อง${liveCount ? ` · ดึงสดจากฐานข้อมูลวิชาการ ${liveCount} เรื่อง` : ''}) ครับ:`
+        : `I searched publications for ${whoNames}${topic ? ` (topic: "${topic}")` : ''} and found ${merged.length} real papers (${doiCount} with verified DOIs${liveCount ? `, including ${liveCount} live from OpenAlex/Crossref` : ''}):`;
+
+      return {
+        answer,
+        papers: merged,
+        followUpQuestions: rLang === 'th'
+          ? ['หางานวิจัยของ รศ. ดร. ธวัดชัย พร้อม DOI', 'หางานวิจัยของ ผศ. ดร. รุ่งลาวัลย์ พร้อม DOI', 'งานวิจัยเรื่อง DNA barcode ของแล็บ']
+          : ['Papers by Tawatchai Tanee with DOIs', 'Papers by Runglawan Sudmoon with DOIs', 'Lab papers on DNA barcode'],
+        source: liveCount ? 'live' : 'local',
+      };
+    }
 
     return {
-      answer: L.localNone(query),
-      matchedPaperIds: latest.map(p => p.id),
-      followUpQuestions: L.quickPrompts.slice(0, 2),
+      answer: rLang === 'th'
+        ? `น้อง Genomeลองค้นฐานข้อมูลวิชาการด้วยชื่อ ${whoNames} สำหรับ "${query}" แล้วแต่ยังไม่พบเรื่องที่ตรงเป๊ะครับ ลองระบุชื่อพืช/หัวข้อภาษาอังกฤษสั้นๆ หรือพิมพ์ชื่ออาจารย์ที่ต้องการค้นหาได้เลยครับ`
+        : `I searched academic databases for ${whoNames} on "${query}" but didn't find an exact match. Try a broader plant/topic keyword or a specific researcher's name!`,
+      papers: [],
+      followUpQuestions: L.quickPrompts.slice(0, 3),
       source: 'local',
     };
   }
 
-  async function askNongGenome(question) {
-    if (!cfg.endpoint) return localSearch(question);
+  async function localOrLiveFallback(query) {
+    const q = String(query || '').toLowerCase().trim();
+    const rLang = detectReplyLang(query);
+    const L = COPY[rLang] || COPY.th;
 
-    const compactCatalog = state.papers.map(p => ({
-      id: p.id,
-      title: p.title,
-      authors: p.authors,
-      journal: p.journal,
-      year: p.year,
-      doi: p.doi,
-      topics: p.topics,
-      summary_th: p.summary?.th || '',
-      summary_en: p.summary?.en || '',
-    }));
-
-    const headers = { 'Content-Type': 'application/json' };
-    if (cfg.anonKey) {
-      headers.apikey = cfg.anonKey;
-      if (cfg.anonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + cfg.anonKey;
-    }
-
-    try {
-      const res = await fetch(cfg.endpoint, {
-        method: 'POST',
-        headers,
-        signal: AbortSignal.timeout(cfg.timeoutMs),
-        body: JSON.stringify({
-          question,
-          language: detectReplyLang(question),
-          history: state.history.slice(-6),
-          catalog: compactCatalog,
-        }),
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (!data || typeof data.answer !== 'string') throw new Error('Invalid AI payload');
-      state.mode = 'gemini';
-      updateModeBadge();
+    // 1. Conversational & Open Inquiry Intents
+    if (/^(?:สอบถาม|สแบถาม|ขอสอบถาม|ขอถาม|อยากถาม|ถามหน่อย|ปรึกษา|มีคำถาม|ทักทาย|สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|เทส|test|hello|hi|hey|ask|question)[\s!?.ๆครับค่ะ]*$/i.test(q)) {
       return {
-        answer: data.answer,
-        matchedPaperIds: Array.isArray(data.matchedPaperIds) ? data.matchedPaperIds : [],
-        followUpQuestions: Array.isArray(data.followUpQuestions) ? data.followUpQuestions.slice(0, 3) : [],
-        source: 'gemini',
+        answer: rLang === 'th'
+          ? `ยินดีเลยครับ! อยากสอบถามเรื่องอะไรพิมพ์มาได้เลยครับ น้อง Genomeช่วยได้ทั้ง:\n• ดึงชื่อนักวิจัยในแล็บ (${state.members.length} ท่าน) ไปค้นหางานวิจัยจริงพร้อม DOI สดจาก OpenAlex / Crossref\n• สรุปเปเปอร์ คัดลอกอ้างอิง APA และเปิดลิงก์ DOI / PDF\n• แนะนำข้อมูลแล็บ แนวทางวิจัย 3 ด้าน ทีมอาจารย์ และช่องทางติดต่อ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อที่อยากค้นหาได้เลยครับ!`
+          : `Of course! Ask me anything — I can search real peer-reviewed publications and DOIs across all ${state.members.length} AC Lab researchers live on OpenAlex & Crossref, or answer questions about our lab, team, and contact details.`,
+        papers: [],
+        followUpQuestions: L.quickPrompts.slice(0, 3),
+        source: 'live',
       };
-    } catch (_) {
-      return localSearch(question);
     }
+
+    if (/ทำอ[ะั]?พ?ไร|ทำไรได้|ช่วยอ[ะั]?พ?ไร|ช่วยไร|สามารถทำ|คือใคร|แนะนำตัว|what can you do|who are you|help me/i.test(q) && !/(?:แล็บ|แลป|เเล็บ|เเลป)/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? `ผมคือ "น้อง Genome" ผู้ช่วย AI ของ The AC Lab มหาวิทยาลัยขอนแก่นครับ\n\nสิ่งที่ทำได้ตอนนี้:\n• ดึงชื่อนักวิจัยในแล็บทั้ง ${state.members.length} ท่านไปค้นหางานวิจัยจริง + DOI สดจากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังเว็บแล็บ\n• เปิด DOI / PDF และคัดลอก DOI หรืออ้างอิง APA ได้ในคลิกเดียว\n• ให้ข้อมูลแนวทางวิจัยของแล็บ ทีมอาจารย์ และช่องทางติดต่อ`
+          : `I'm Nong Genome, The AC Lab's AI research assistant.\n\nI can:\n• Search real peer-reviewed papers & DOIs live from OpenAlex / Crossref using all ${state.members.length} AC Lab researchers' names\n• Open DOI / PDF links and copy APA citations or DOIs in one click\n• Share lab research areas, faculty roster and contact details`,
+        papers: [],
+        followUpQuestions: L.quickPrompts.slice(0, 3),
+        source: 'live',
+      };
+    }
+
+    if (/ติดต่อ|ที่อยู่|อยู่ไหน|อีเมล|email|contact|address|location|sc\.?03/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? 'ติดต่อ The AC Lab ได้ที่:\n• อีเมล: raccha@kku.ac.th\n• ที่อยู่: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น จ.ขอนแก่น 40002'
+          : 'Contact The AC Lab:\n• Email: raccha@kku.ac.th\n• Address: Room 3124, 1st Floor, SC.03 Building, Faculty of Science, Khon Kaen University, Khon Kaen 40002, Thailand.',
+        papers: [],
+        followUpQuestions: L.quickPrompts.slice(0, 2),
+        source: 'live',
+      };
+    }
+
+    if (/เกี่ยวกับ(?:แล็บ|แลป|เเล็บ|เเลป)|(?:แล็บ|แลป|เเล็บ|เเลป).*ทำ|วิจัยด้านไหน|about the lab|what does.*lab do/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? 'The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น) นำโดย ศ. ดร. อรุณรัตน์ ฉวีราช ดำเนินงานวิจัย 3 ด้านหลักครับ:\n1. จีโนมิกส์พืช (Plant Genomics) — จีโนมคลอโรพลาสต์, DNA barcode, วิวัฒนาการพืช\n2. พฤกษเคมี (Phytochemistry) — สารสกัดและสารออกฤทธิ์จากพืชธรรมชาติ\n3. ชีวการแพทย์ (Biomedical Research) — ฤทธิ์ต้านมะเร็ง, ภูมิคุ้มกัน, ความเป็นพิษ และกลไกระดับโมเลกุล\n\nลองกดค้นหางานวิจัยพร้อม DOI ของทีมแล็บด้านล่างได้เลยครับ!'
+          : 'The AC Lab at Khon Kaen University (led by Prof. Dr. Arunrat Chaveerach) connects three core fields:\n1. Plant Genomics — chloroplast genomes, DNA barcoding & phylogenetics\n2. Phytochemistry — natural compounds & plant chemical profiling\n3. Biomedical Research — bioactivity, toxicity testing & molecular mechanisms.',
+        papers: state.papers.slice(0, 3).map(p => ({ ...p, sourceTag: 'lab' })),
+        followUpQuestions: L.quickPrompts.slice(0, 3),
+        source: 'live',
+      };
+    }
+
+    if (/หัวหน้าแล็บ|หัวหน้าทีม|ทีมวิจัย|สมาชิก.*ใคร|who leads|principal investigator|\bteam\b/i.test(q) && !/เปเปอร์|วิจัย|doi|paper|publication/i.test(q)) {
+      const names = state.members.map((m, i) => `${i + 1}. ${m.th ? `${m.th} (${m.en})` : m.en}`).join('\n');
+      return {
+        answer: rLang === 'th'
+          ? `รายชื่อนักวิจัยของ The AC Lab ที่น้อง Genomeดึงไปค้นหางานวิจัย + DOI ได้ทั้งหมด (${state.members.length} ท่าน):\n${names}\n\nลองพิมพ์ชื่อท่านใดท่านหนึ่งเพื่อค้นเปเปอร์จริงพร้อม DOI ได้เลยครับ!`
+          : `Here are the ${state.members.length} AC Lab researchers indexed for live DOI paper search:\n${names}\n\nAsk for any researcher's name to pull their real publications and DOIs!`,
+        papers: [],
+        followUpQuestions: L.quickPrompts.slice(0, 3),
+        source: 'live',
+      };
+    }
+
+    // 2. Otherwise -> LIVE search using all lab members' names + DOI extraction!
+    return await liveLabResearchSearch(query, rLang);
+  }
+
+  async function askNongGenome(question) {
+    const rLang = detectReplyLang(question);
+
+    if (cfg.endpoint) {
+      const compactCatalog = state.papers.map(p => ({
+        id: p.id, title: p.title, authors: p.authors, journal: p.journal,
+        year: p.year, doi: p.doi, topics: p.topics,
+        summary_th: p.summary?.th || '', summary_en: p.summary?.en || '',
+      }));
+      const headers = { 'Content-Type': 'application/json' };
+      if (cfg.anonKey) {
+        headers.apikey = cfg.anonKey;
+        if (cfg.anonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + cfg.anonKey;
+      }
+
+      try {
+        const res = await fetch(cfg.endpoint, {
+          method: 'POST',
+          headers,
+          signal: AbortSignal.timeout(cfg.timeoutMs),
+          body: JSON.stringify({
+            question,
+            language: rLang,
+            page: location.pathname,
+            history: state.history.slice(-8),
+            catalog: compactCatalog,
+            members: state.members.map(m => ({ id: m.id, en: m.en, th: m.th, group: m.group })),
+          }),
+        });
+        if (!res.ok) {
+          const errBody = await res.text().catch(() => '');
+          console.warn('[Nong Genome] Gemini Edge Function returned HTTP', res.status, errBody.slice(0, 160));
+          throw new Error('HTTP ' + res.status);
+        }
+        const data = await res.json();
+        if (!data || typeof data.answer !== 'string') throw new Error('Invalid AI payload');
+        state.mode = 'gemini';
+        updateModeBadge();
+
+        // Combine matched local papers + live external DOI papers returned by Edge Function
+        const matchedLocal = (Array.isArray(data.matchedPaperIds) ? data.matchedPaperIds : [])
+          .map(id => state.papers.find(p => p.id === id))
+          .filter(Boolean)
+          .map(p => ({ ...p, sourceTag: 'lab' }));
+        const externalPapers = Array.isArray(data.externalPapers) ? data.externalPapers : [];
+        return {
+          answer: data.answer,
+          papers: mergePapers(matchedLocal, externalPapers),
+          followUpQuestions: Array.isArray(data.followUpQuestions) ? data.followUpQuestions.slice(0, 3) : [],
+          source: 'gemini',
+        };
+      } catch (err) {
+        console.warn('[Nong Genome] Using live OpenAlex/Crossref fallback:', err?.message || err);
+      }
+    }
+
+    return await localOrLiveFallback(question);
   }
 
   function jumpToPaper(paperId) {
@@ -458,49 +718,81 @@
       target.classList.add('ng-paper-highlight');
       return;
     }
-    // On non-publication pages, navigate straight to the publications page & paper anchor
     const dest = assetURL((state.lang === 'th' ? 'th/publications/' : 'en/publications/') + '#paper-' + paperId);
     location.assign(dest);
   }
 
   function buildPaperCard(paper) {
+    const c = t();
     const card = el('div', 'ng-paper-card');
     const meta = el('div', 'ng-paper-meta');
     if (paper.year) meta.append(el('span', 'ng-paper-year', String(paper.year)));
     if (paper.journal) meta.append(el('span', '', paper.journal));
+    if (paper.sourceTag === 'openalex') meta.append(el('span', 'ng-source-tag', c.liveBadge));
+    else if (paper.sourceTag === 'crossref') meta.append(el('span', 'ng-source-tag', c.crossrefBadge));
+    else if (paper.sourceTag === 'lab') meta.append(el('span', 'ng-source-tag is-lab', c.labBadge));
+    if (typeof paper.citedBy === 'number' && paper.citedBy > 0) {
+      meta.append(el('span', 'ng-cite-count', `Cited ${paper.citedBy}`));
+    }
     card.append(meta, el('div', 'ng-paper-title', paper.title));
+
+    if (Array.isArray(paper.authors) && paper.authors.length) {
+      const authText = paper.authors.slice(0, 5).join(', ') + (paper.authors.length > 5 ? ` +${paper.authors.length - 5}` : '');
+      card.append(el('div', 'ng-paper-authors', authText));
+    }
+
+    const doi = cleanDOI(paper.doi);
+    if (doi) {
+      const doiLine = el('div', 'ng-paper-doi', 'DOI: ' + doi);
+      card.append(doiLine);
+    }
 
     const summary = paper.summary?.[state.lang] || paper.summary?.en || paper.summary?.th || '';
     if (summary) card.append(el('div', 'ng-paper-summary', summary));
 
     const actions = el('div', 'ng-paper-actions');
-    const jump = el('button', 'ng-paper-btn is-primary', t().jumpBtn);
-    jump.type = 'button';
-    jump.addEventListener('click', () => jumpToPaper(paper.id));
-    actions.append(jump);
-
-    if (paper.doi) {
-      const doi = el('a', 'ng-paper-btn', t().doiBtn);
-      doi.href = 'https://doi.org/' + String(paper.doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '');
-      doi.target = '_blank';
-      doi.rel = 'noopener noreferrer';
-      actions.append(doi);
+    const isLocalCatalog = state.papers.some(p => p.id === paper.id);
+    if (isLocalCatalog) {
+      const jump = el('button', 'ng-paper-btn is-primary', c.jumpBtn);
+      jump.type = 'button';
+      jump.addEventListener('click', () => jumpToPaper(paper.id));
+      actions.append(jump);
     }
+
+    if (doi) {
+      const doiLink = el('a', 'ng-paper-btn' + (isLocalCatalog ? '' : ' is-primary'), c.doiBtn);
+      doiLink.href = 'https://doi.org/' + doi;
+      doiLink.target = '_blank';
+      doiLink.rel = 'noopener noreferrer';
+      actions.append(doiLink);
+
+      const copyDoiBtn = el('button', 'ng-paper-btn', c.copyDoi);
+      copyDoiBtn.type = 'button';
+      copyDoiBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText('https://doi.org/' + doi);
+          copyDoiBtn.textContent = c.copied;
+          setTimeout(() => { copyDoiBtn.textContent = c.copyDoi; }, 1800);
+        } catch (_) {}
+      });
+      actions.append(copyDoiBtn);
+    }
+
     if (paper.pdf) {
-      const pdf = el('a', 'ng-paper-btn', t().pdfBtn);
+      const pdf = el('a', 'ng-paper-btn', c.pdfBtn);
       pdf.href = paper.pdf;
       pdf.target = '_blank';
       pdf.rel = 'noopener noreferrer';
       actions.append(pdf);
     }
 
-    const cite = el('button', 'ng-paper-btn', t().copyCite);
+    const cite = el('button', 'ng-paper-btn', c.copyCite);
     cite.type = 'button';
     cite.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(formatAPA(paper));
-        cite.textContent = t().copied;
-        setTimeout(() => { cite.textContent = t().copyCite; }, 1800);
+        cite.textContent = c.copied;
+        setTimeout(() => { cite.textContent = c.copyCite; }, 1800);
       } catch (_) {}
     });
     actions.append(cite);
@@ -524,16 +816,10 @@
       bubble.append(document.createTextNode(text));
     }
 
-    if (Array.isArray(extra.matchedPaperIds) && extra.matchedPaperIds.length) {
+    if (Array.isArray(extra.papers) && extra.papers.length) {
       const list = el('div', 'ng-paper-list');
-      const seen = new Set();
-      for (const id of extra.matchedPaperIds) {
-        if (seen.has(id)) continue;
-        const paper = state.papers.find(p => p.id === id);
-        if (paper) {
-          seen.add(id);
-          list.append(buildPaperCard(paper));
-        }
+      for (const paper of extra.papers) {
+        list.append(buildPaperCard(paper));
       }
       if (list.children.length) bubble.append(list);
     }
@@ -558,7 +844,7 @@
   function resetConversation() {
     state.history = [];
     msgList.replaceChildren();
-    appendMessage('bot', t().greeting(state.papers.length), {
+    appendMessage('bot', t().greeting(state.papers.length, state.members.length), {
       followUpQuestions: t().quickPrompts.slice(0, 3),
     });
   }
@@ -579,7 +865,7 @@
     const reply = await askNongGenome(question);
     typingRow.remove();
     appendMessage('bot', reply.answer, {
-      matchedPaperIds: reply.matchedPaperIds,
+      papers: reply.papers,
       followUpQuestions: reply.followUpQuestions,
     });
     state.history.push({ role: 'model', text: reply.answer });
@@ -609,11 +895,11 @@
     if (!modeDot || !modeLabel) return;
     const isGemini = state.mode === 'gemini';
     modeDot.classList.toggle('is-local', !isGemini);
-    modeLabel.textContent = isGemini ? t().modeGemini : t().modeLocal;
+    modeLabel.textContent = isGemini ? t().modeGemini : t().modeLive;
   }
 
   function updateCounts() {
-    if (countLabel) countLabel.textContent = t().papersCount(state.papers.length);
+    if (countLabel) countLabel.textContent = t().papersCount(state.papers.length, state.members.length);
   }
 
   function syncLanguageUI() {
@@ -648,7 +934,6 @@
   }
 
   function mountUI() {
-    // 1. Inline AI Research Bar inside Publications page
     const filters = document.getElementById('paper-filters');
     if (filters && !document.getElementById('nong-genome-bar')) {
       inlineBar = el('section', 'ng-inline-bar');
@@ -685,7 +970,6 @@
       filters.parentNode.insertBefore(inlineBar, filters);
     }
 
-    // 2. Floating Launcher Button (available across all AC Lab pages)
     fab = el('button', 'ng-fab');
     fab.type = 'button';
     fab.id = 'nong-genome-fab';
@@ -694,7 +978,6 @@
     fab.append(makeAvatar('ng-avatar'), fabText);
     fab.addEventListener('click', () => (state.open ? closeDrawer() : openDrawer()));
 
-    // 3. Slide-over Chat Drawer
     backdrop = el('div', 'ng-backdrop');
     backdrop.addEventListener('click', closeDrawer);
 
@@ -730,10 +1013,10 @@
 
     const modeBar = el('div', 'ng-mode-bar');
     const modeStatus = el('span', 'ng-mode-status');
-    modeDot = el('span', 'ng-mode-dot is-local');
-    modeLabel = el('span', '', t().modeLocal);
+    modeDot = el('span', 'ng-mode-dot');
+    modeLabel = el('span', '', t().modeLive);
     modeStatus.append(modeDot, modeLabel);
-    countLabel = el('span', '', t().papersCount(state.papers.length));
+    countLabel = el('span', '', t().papersCount(state.papers.length, state.members.length));
     modeBar.append(modeStatus, countLabel);
 
     msgList = el('div', 'ng-messages');
@@ -771,7 +1054,7 @@
   }
 
   function init() {
-    readPapersFromPage();
+    readDataFromPage();
     mountUI();
     refreshFromLiveSources();
   }
