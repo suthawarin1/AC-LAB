@@ -1,12 +1,9 @@
-// Supabase Edge Function: nong-genome
-// Free-form Gemini AI + Live OpenAlex/Crossref Lab-Member DOI Search for "น้อง Genome"
+// Supabase Edge Function: nong-genome (Zero-dependency, Fast, Gemini 2.5 Flash safe)
 //
-// Setup on Supabase Dashboard (no CLI required):
-//   1. Edge Functions -> Secrets -> Add GEMINI_API_KEY = <your key from aistudio.google.com>
-//   2. Edge Functions -> Deploy a new function -> Via Editor -> Name: "nong-genome"
-//   3. Paste this file, turn OFF "Verify JWT", and click Deploy.
-
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// Setup on Supabase Dashboard:
+//   1. Edge Functions -> Secrets -> GEMINI_API_KEY = <your AIza... key>
+//   2. Edge Functions -> nong-genome -> Paste this file -> Deploy
+//   3. Edge Functions -> nong-genome -> Details -> Turn OFF "Verify JWT" -> Save
 
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
@@ -52,7 +49,7 @@ const TH_TO_EN: [RegExp, string][] = [
 function corsHeaders(origin: string | null) {
   return {
     "Access-Control-Allow-Origin": origin || "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
     "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
     "Vary": "Origin",
   };
@@ -127,7 +124,7 @@ async function fetchOpenAlexForMember(memberName: string, topic: string, verifyM
     url.searchParams.set("per-page", "8");
     url.searchParams.set("sort", topic ? "relevance_score:desc" : "publication_year:desc");
     url.searchParams.set("select", "id,doi,title,publication_year,cited_by_count,primary_location,authorships,open_access,abstract_inverted_index");
-    const res = await fetch(url.href, { signal: AbortSignal.timeout(7000) });
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(6500) });
     if (!res.ok) return [];
     const data = await res.json();
     const out: PaperRecord[] = [];
@@ -162,14 +159,12 @@ async function searchLiveAcademicPapers(question: string, members: Member[]): Pr
     return parts.some((p) => qLower.includes(p));
   });
 
-  // Extract topic terms
   let s = qLower;
   for (const [re, en] of TH_TO_EN) s = s.replace(re, " " + en + " ");
   s = s.replace(/[\u0E00-\u0E7F]+/g, " ");
   const stop = new Set(["find", "search", "paper", "papers", "research", "lab", "doi", "with", "about", "the", "and", "for", "all"]);
   const topic = [...new Set(s.split(/[^a-z0-9-]+/).filter((w) => w.length >= 3 && !stop.has(w)))].slice(0, 4).join(" ");
 
-  // Only run live OpenAlex lookup if user asks about research/papers/DOI/authors/topics
   const wantsResearch = mentioned.length > 0 || Boolean(topic) || /เปเปอร์|วิจัย|ผลงาน|ตีพิมพ์|doi|paper|publication|journal|บทความ/i.test(question);
   if (!wantsResearch) return [];
 
@@ -188,6 +183,7 @@ async function searchLiveAcademicPapers(question: string, members: Member[]): Pr
   return deduped.sort((a, b) => Number(b.year || 0) - Number(a.year || 0)).slice(0, 10);
 }
 
+// Native fetch CMS reader (zero external npm/esm imports -> fast & reliable)
 async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: Member[]) {
   let papers = fallbackCatalog;
   const memberMap = new Map<string, Member>(SEED_MEMBERS.map((m) => [m.id, m]));
@@ -198,56 +194,59 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: M
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY");
-    if (supabaseUrl && supabaseAnon) {
-      const sb = createClient(supabaseUrl, supabaseAnon);
-      const { data } = await sb
-        .from("aclab_cms_public_pages")
-        .select("page_id, content")
-        .in("page_id", ["publication", "team", "about", "awards", "funding", "patents"]);
-
-      if (Array.isArray(data)) {
-        for (const row of data) {
-          const c = row?.content || {};
-          if (row.page_id === "publication" && Array.isArray(c.papers) && c.papers.length) {
-            papers = c.papers.map((p: PaperRecord) => ({
-              id: p.id, title: p.title, authors: p.authors || [], journal: p.journal || "",
-              year: p.year, doi: p.doi || "", topics: p.topics || [],
-              summary_th: p.summary?.th || p.summary_th || "", summary_en: p.summary?.en || p.summary_en || "",
-            }));
-          } else if (row.page_id === "team" && Array.isArray(c.members)) {
-            for (const m of c.members) {
-              if (m?.visible === false) continue;
-              const en = String(m?.name?.en || "").trim();
-              const th = String(m?.name?.th || "").trim();
-              if (en.split(/\s+/).length >= 2) {
-                memberMap.set(m.id || en, { id: m.id || en, group: m.group || "researcher", en, th });
+    const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (supabaseUrl && supabaseKey) {
+      const restUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/aclab_cms_public_pages?select=page_id,content&page_id=in.(publication,team,awards,funding,patents)`;
+      const res = await fetch(restUrl, {
+        headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          for (const row of data) {
+            const c = row?.content || {};
+            if (row.page_id === "publication" && Array.isArray(c.papers) && c.papers.length) {
+              papers = c.papers.map((p: PaperRecord) => ({
+                id: p.id, title: p.title, authors: p.authors || [], journal: p.journal || "",
+                year: p.year, doi: p.doi || "", topics: p.topics || [],
+                summary_th: p.summary?.th || p.summary_th || "", summary_en: p.summary?.en || p.summary_en || "",
+              }));
+            } else if (row.page_id === "team" && Array.isArray(c.members)) {
+              for (const m of c.members) {
+                if (m?.visible === false) continue;
+                const en = String(m?.name?.en || "").trim();
+                const th = String(m?.name?.th || "").trim();
+                if (en.split(/\s+/).length >= 2) {
+                  memberMap.set(m.id || en, { id: m.id || en, group: m.group || "researcher", en, th });
+                }
               }
+            } else if (row.page_id === "awards" && Array.isArray(c.awards || c.items)) {
+              extras.awards = (c.awards || c.items).slice(0, 10);
+            } else if (row.page_id === "funding" && Array.isArray(c.grants || c.projects || c.items)) {
+              extras.funding = (c.grants || c.projects || c.items).slice(0, 10);
+            } else if (row.page_id === "patents" && Array.isArray(c.patents || c.items)) {
+              extras.patents = (c.patents || c.items).slice(0, 12);
             }
-          } else if (row.page_id === "awards" && Array.isArray(c.awards || c.items)) {
-            extras.awards = (c.awards || c.items).slice(0, 12);
-          } else if (row.page_id === "funding" && Array.isArray(c.grants || c.projects || c.items)) {
-            extras.funding = (c.grants || c.projects || c.items).slice(0, 12);
-          } else if (row.page_id === "patents" && Array.isArray(c.patents || c.items)) {
-            extras.patents = (c.patents || c.items).slice(0, 15);
           }
         }
       }
     }
   } catch (err) {
-    console.warn("CMS lookup fallback:", err);
+    console.warn("CMS REST fallback:", err);
   }
 
   return { papers, members: [...memberMap.values()], extras };
 }
 
-async function callGemini(apiKey: string, model: string, payload: unknown) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  return await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+function safeParseModelJSON(rawText: string) {
+  const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Fallback if model returned plain prose instead of strict JSON
+    return { answer: cleaned, selectedPaperIds: [], followUpQuestions: [] };
+  }
 }
 
 Deno.serve(async (req) => {
@@ -255,6 +254,12 @@ Deno.serve(async (req) => {
   const headers = { ...corsHeaders(origin), "Content-Type": "application/json; charset=utf-8" };
 
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (req.method === "GET") {
+    return new Response(
+      JSON.stringify({ ok: true, service: "nong-genome", hasGeminiKey: Boolean(Deno.env.get("GEMINI_API_KEY")) }),
+      { status: 200, headers },
+    );
+  }
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers });
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -289,8 +294,9 @@ Deno.serve(async (req) => {
       `ความสามารถ:`,
       `1. ตอบคำถามอิสระทุกหมวด: ทักทาย คุยสอบถาม ให้ข้อมูลแล็บ/ทีมอาจารย์/ติดต่อ อธิบายความรู้วิทยาศาสตร์ทั่วไป`,
       `2. ค้นหาและสรุปงานวิจัยของคนในแล็บพร้อม DOI จริง: ด้านล่างมีทั้ง "คลังเปเปอร์บนเว็บ" และ "ผลค้นหาสดจาก OpenAlex (ดึงด้วยชื่อนักวิจัยในแล็บพร้อม DOI จริง)"`,
-      `3. กฎเหล็กเรื่อง DOI/เปเปอร์: ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเอง ให้เลือก id ที่มีจริงในรายการด้านล่างใส่ลงใน selectedPaperIds เฉพาะเรื่องที่ตรงกับคำถาม (ถ้าเป็นการคุยทั่วไปให้ส่ง []) และสามารถเอ่ยถึง DOI จริงในคำตอบได้`,
+      `3. กฎเหล็กเรื่อง DOI/เปเปอร์: ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเอง ให้เลือก id ที่มีจริงในรายการด้านล่างใส่ลงใน selectedPaperIds เฉพาะเรื่องที่ตรงกับคำถาม (ถ้าเป็นการคุยทั่วไปให้ส่ง [])`,
       ``,
+      `ข้อมูล The AC Lab: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น (raccha@kku.ac.th)`,
       `นักวิจัยของ The AC Lab (${members.length} ท่าน):`,
       JSON.stringify(members),
       `\nคลังเปเปอร์บนเว็บ The AC Lab:`,
@@ -310,12 +316,17 @@ Deno.serve(async (req) => {
       { role: "user", parts: [{ text: question }] },
     ];
 
-    const payload = {
-      system_instruction: { parts: [{ text: systemInstruction }] },
-      contents,
-      generationConfig: {
-        temperature: 0.5,
-        maxOutputTokens: 950,
+    const preferredModel = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+    const modelsToTry = [...new Set([preferredModel, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])];
+
+    let geminiRes: Response | null = null;
+    let usedModel = "";
+    let lastErr = "";
+
+    for (const model of modelsToTry) {
+      const genConfig: Record<string, unknown> = {
+        temperature: 0.55,
+        maxOutputTokens: 2048,
         responseMimeType: "application/json",
         responseSchema: {
           type: "OBJECT",
@@ -326,30 +337,38 @@ Deno.serve(async (req) => {
           },
           required: ["answer", "selectedPaperIds", "followUpQuestions"],
         },
-      },
-    };
+      };
+      // Disable thinking budget on 2.5 models so thinking tokens never truncate JSON output
+      if (model.includes("2.5")) {
+        genConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
 
-    const preferredModel = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
-    const modelsToTry = preferredModel === "gemini-2.5-flash"
-      ? ["gemini-2.5-flash", "gemini-2.0-flash"]
-      : [preferredModel, "gemini-2.5-flash"];
-
-    let geminiRes: Response | null = null;
-    let lastErr = "";
-    for (const model of modelsToTry) {
-      geminiRes = await callGemini(apiKey, model, payload);
-      if (geminiRes.ok) break;
-      lastErr = `${model}: HTTP ${geminiRes.status} ${await geminiRes.text()}`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents,
+          generationConfig: genConfig,
+        }),
+      });
+      if (res.ok) {
+        geminiRes = res;
+        usedModel = model;
+        break;
+      }
+      lastErr = `${model}: HTTP ${res.status} ${(await res.text()).slice(0, 180)}`;
       console.error("Gemini attempt failed:", lastErr);
     }
 
     if (!geminiRes || !geminiRes.ok) {
-      return new Response(JSON.stringify({ error: "Upstream Gemini error", detail: lastErr.slice(0, 240) }), { status: 502, headers });
+      return new Response(JSON.stringify({ error: "Upstream Gemini error", detail: lastErr }), { status: 502, headers });
     }
 
     const geminiData = await geminiRes.json();
-    const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    const parsed = JSON.parse(rawText);
+    const rawText = geminiData?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "{}";
+    const parsed = safeParseModelJSON(rawText);
 
     const localIds = new Set(papers.map((p) => p.id));
     const chosenIds = Array.isArray(parsed.selectedPaperIds) ? parsed.selectedPaperIds : [];
@@ -370,6 +389,7 @@ Deno.serve(async (req) => {
         answer: String(parsed.answer || "").trim(),
         matchedPaperIds,
         externalPapers,
+        model: usedModel,
         followUpQuestions: Array.isArray(parsed.followUpQuestions)
           ? parsed.followUpQuestions.map((s: unknown) => String(s).trim()).filter(Boolean).slice(0, 3)
           : [],
@@ -378,6 +398,6 @@ Deno.serve(async (req) => {
     );
   } catch (err) {
     console.error("nong-genome error:", err);
-    return new Response(JSON.stringify({ error: "Failed to process request" }), { status: 500, headers });
+    return new Response(JSON.stringify({ error: "Failed to process request", detail: String(err) }), { status: 500, headers });
   }
 });

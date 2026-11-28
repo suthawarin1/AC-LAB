@@ -220,6 +220,7 @@
     open: false,
     loading: false,
     mode: 'live',
+    lastError: '',
   };
 
   const t = () => COPY[state.lang] || COPY.th;
@@ -675,12 +676,21 @@
         });
         if (!res.ok) {
           const errBody = await res.text().catch(() => '');
-          console.warn('[Nong Genome] Gemini Edge Function returned HTTP', res.status, errBody.slice(0, 160));
-          throw new Error('HTTP ' + res.status);
+          state.lastError = res.status === 401
+            ? 'HTTP 401 (ปิด Verify JWT บน Supabase)'
+            : res.status === 404
+            ? 'HTTP 404 (ยังไม่พบฟังก์ชัน nong-genome)'
+            : res.status === 503
+            ? 'HTTP 503 (ยังไม่ได้ใส่ GEMINI_API_KEY)'
+            : `HTTP ${res.status}`;
+          updateModeBadge();
+          console.warn('[Nong Genome] Gemini Edge Function returned HTTP', res.status, errBody.slice(0, 200));
+          throw new Error(state.lastError);
         }
         const data = await res.json();
         if (!data || typeof data.answer !== 'string') throw new Error('Invalid AI payload');
         state.mode = 'gemini';
+        state.lastError = '';
         updateModeBadge();
 
         // Combine matched local papers + live external DOI papers returned by Edge Function
@@ -696,6 +706,8 @@
           source: 'gemini',
         };
       } catch (err) {
+        if (!state.lastError) state.lastError = err?.message || 'Network/CORS';
+        updateModeBadge();
         console.warn('[Nong Genome] Using live OpenAlex/Crossref fallback:', err?.message || err);
       }
     }
@@ -852,6 +864,10 @@
   async function submitQuestion(raw) {
     const question = String(raw || '').trim();
     if (!question || state.loading) return;
+    const detected = detectReplyLang(question);
+    if (detected !== state.lang) {
+      syncLanguageUI(detected);
+    }
     openDrawer();
     state.loading = true;
     sendBtn.disabled = true;
@@ -895,15 +911,17 @@
     if (!modeDot || !modeLabel) return;
     const isGemini = state.mode === 'gemini';
     modeDot.classList.toggle('is-local', !isGemini);
-    modeLabel.textContent = isGemini ? t().modeGemini : t().modeLive;
+    modeLabel.textContent = isGemini
+      ? t().modeGemini
+      : (state.lastError ? `${t().modeLive} · ${state.lastError}` : t().modeLive);
   }
 
   function updateCounts() {
     if (countLabel) countLabel.textContent = t().papersCount(state.papers.length, state.members.length);
   }
 
-  function syncLanguageUI() {
-    state.lang = document.documentElement.lang === 'en' ? 'en' : 'th';
+  function syncLanguageUI(overrideLang) {
+    state.lang = overrideLang || (document.documentElement.lang === 'en' ? 'en' : 'th');
     const c = t();
     if (inlineBar) {
       inlineBar.querySelector('.ng-name').textContent = c.name;
