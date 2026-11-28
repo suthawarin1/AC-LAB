@@ -271,6 +271,46 @@ async function fetchCrossref(authorName: string, topic: string, verifyAuthors: s
   }
 }
 
+// Strip heavy base64/media blobs & keep clean human-readable fields from ANY future CMS page
+function compactUnknownContent(val: unknown, depth = 0): unknown {
+  if (depth > 4 || val == null) return undefined;
+  if (typeof val === "string") {
+    if (val.startsWith("data:") || val.length > 500) return val.startsWith("data:") ? undefined : val.slice(0, 480) + "…";
+    return val;
+  }
+  if (typeof val === "number" || typeof val === "boolean") return val;
+  if (Array.isArray(val)) return val.slice(0, 15).map((item) => compactUnknownContent(item, depth + 1)).filter((x) => x !== undefined);
+  if (typeof val === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (/^(?:media|images?|photo|imagePosition|photoZoom|logoSvg|svg|styles?)$/i.test(k)) continue;
+      const cleaned = compactUnknownContent(v, depth + 1);
+      if (cleaned !== undefined) out[k] = cleaned;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+  return undefined;
+}
+
+let cachedSitemapUrls: string[] = [];
+let cachedSitemapAt = 0;
+
+async function fetchLiveSitemapUrls(): Promise<string[]> {
+  if (cachedSitemapUrls.length && Date.now() - cachedSitemapAt < 600_000) return cachedSitemapUrls;
+  try {
+    const res = await fetch("https://theaclab.in.th/sitemap.xml", { signal: AbortSignal.timeout(2500) });
+    if (res.ok) {
+      const xml = await res.text();
+      const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1].trim()).filter(Boolean);
+      if (urls.length) {
+        cachedSitemapUrls = urls.slice(0, 80);
+        cachedSitemapAt = Date.now();
+      }
+    }
+  } catch { /* optional */ }
+  return cachedSitemapUrls;
+}
+
 async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: Member[]) {
   let papers = fallbackCatalog;
   const memberMap = new Map<string, Member>(SEED_MEMBERS.map((m) => [m.id, m]));
@@ -286,20 +326,35 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: M
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (supabaseUrl && supabaseKey) {
-      const restUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/aclab_cms_public_pages?select=page_id,content&page_id=in.(publication,team,awards,funding,patents,about)`;
-      const res = await fetch(restUrl, {
-        headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: "application/json" },
-        signal: AbortSignal.timeout(4000),
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const baseRest = supabaseUrl.replace(/\/$/, "");
+      const restHeaders = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: "application/json" };
+
+      // Future-proof: fetch ALL rows in aclab_cms_public_pages (no hardcoded page_id list!) + approved team + sitemap
+      const [cmsRes, pubTeamRes, sitemapUrls] = await Promise.all([
+        fetch(`${baseRest}/rest/v1/aclab_cms_public_pages?select=page_id,content`, {
+          headers: restHeaders,
+          cache: "no-store",
+          signal: AbortSignal.timeout(4500),
+        }),
+        fetch(`${baseRest}/rest/v1/aclab_published_team_members?select=member_id,profile&order=published_at.asc`, {
+          headers: restHeaders,
+          cache: "no-store",
+          signal: AbortSignal.timeout(4500),
+        }).catch(() => null),
+        fetchLiveSitemapUrls(),
+      ]);
+
+      if (sitemapUrls.length) extras.siteUrls = sitemapUrls;
+
+      if (cmsRes.ok) {
+        const data = await cmsRes.json();
         if (Array.isArray(data)) {
           for (const row of data) {
             const c = row?.content || {};
             if (row.page_id === "publication" && Array.isArray(c.papers) && c.papers.length) {
               papers = c.papers.map((p: PaperRecord) => ({
                 id: p.id, title: p.title, authors: p.authors || [], journal: p.journal || "",
-                year: p.year, doi: p.doi || "", topics: p.topics || [],
+                year: p.year, doi: p.doi || "", pdf: p.pdf || "", topics: p.topics || [],
                 summary_th: p.summary?.th || p.summary_th || "", summary_en: p.summary?.en || p.summary_en || "",
               }));
             } else if (row.page_id === "team" && Array.isArray(c.members)) {
@@ -312,12 +367,36 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: M
                   memberMap.set(m.id || en, { ...existing, id: m.id || en, group: m.group || "researcher", en, th });
                 }
               }
-            } else if (row.page_id === "awards" && Array.isArray(c.awards || c.items)) {
-              extras.awards = (c.awards || c.items).slice(0, 12);
-            } else if (row.page_id === "funding" && Array.isArray(c.grants || c.projects || c.items)) {
-              extras.funding = (c.grants || c.projects || c.items).slice(0, 12);
-            } else if (row.page_id === "patents" && Array.isArray(c.patents || c.items)) {
-              extras.patents = (c.patents || c.items).slice(0, 15);
+            } else if (row.page_id === "blog" && Array.isArray(c.posts)) {
+              extras.blog = c.posts
+                .filter((p: { status?: string; sample?: boolean }) => p?.status !== "draft" && !p?.sample)
+                .slice(0, 15)
+                .map((p: { id?: string; title?: unknown; summary?: unknown; date?: string }) => ({
+                  id: p.id, title: p.title, summary: p.summary, date: p.date,
+                }));
+            } else if (row.page_id === "main") {
+              if (Array.isArray(c.updates || c.news)) extras.news = (c.updates || c.news).slice(0, 10);
+              if (c.routes) extras.routes = c.routes;
+            } else {
+              // Automatically supports awards, funding, patents, about, contact AND ANY brand-new CMS page added in the future!
+              const compacted = compactUnknownContent(c);
+              if (compacted) extras[row.page_id] = compacted;
+            }
+          }
+        }
+      }
+
+      if (pubTeamRes && pubTeamRes.ok) {
+        const approved = await pubTeamRes.json();
+        if (Array.isArray(approved)) {
+          for (const row of approved) {
+            const m = row?.profile;
+            if (!m || m.visible === false) continue;
+            const en = String(m?.name?.en || "").trim();
+            const th = String(m?.name?.th || "").trim();
+            if (en.split(/\s+/).length >= 2) {
+              const id = m.id || row.member_id || en;
+              memberMap.set(id, { ...memberMap.get(id), id, group: m.group || "researcher", en, th });
             }
           }
         }
@@ -446,6 +525,14 @@ Deno.serve(async (req) => {
     const clientCatalog = Array.isArray(body?.catalog) ? body.catalog.slice(0, 120) : [];
     const clientMembers = Array.isArray(body?.members) ? body.members.slice(0, 60) : [];
     const pageContext = String(body?.page || "").slice(0, 80);
+    const pageSnapshot = body?.pageSnapshot && typeof body.pageSnapshot === "object"
+      ? {
+          title: String(body.pageSnapshot.title || "").slice(0, 180),
+          description: String(body.pageSnapshot.description || "").slice(0, 300),
+          excerpt: String(body.pageSnapshot.excerpt || "").slice(0, 2000),
+          links: Array.isArray(body.pageSnapshot.links) ? body.pageSnapshot.links.slice(0, 20) : [],
+        }
+      : null;
 
     if (!question) return new Response(JSON.stringify({ error: "Question is required." }), { status: 400, headers });
 
@@ -578,8 +665,8 @@ Deno.serve(async (req) => {
           authorStats.length ? `- สถิติผลงานวิจัยระดับนานาชาติ (ดึงสดจาก OpenAlex ทั่วโลก): ${JSON.stringify(authorStats)}` : "",
           `- คลังเปเปอร์เด่นบนเว็บ: ${JSON.stringify(papers)}`,
           livePapers.length ? `- ผลงานวิจัยระดับนานาชาติพร้อม DOI จริงที่ดึงสดจากทั่วโลก (OpenAlex/Crossref): ${JSON.stringify(livePapers)}` : "",
-          Object.keys(extras).length ? `- ข้อมูลรางวัล/ทุนวิจัย/สิทธิบัตรจาก CMS: ${JSON.stringify(extras)}` : "",
-          `- หน้าเว็บปัจจุบัน: ${pageContext || "theaclab.in.th"}`,
+          Object.keys(extras).length ? `- ข้อมูลทุกหน้าในเว็บไซต์จาก CMS + Sitemap (รองรับหน้าใหม่ในอนาคตอัตโนมัติ): ${JSON.stringify(extras).slice(0, 12000)}` : "",
+          pageSnapshot ? `- เนื้อหาสดของหน้าเว็บที่ผู้ใช้กำลังเปิดดูอยู่ตอนนี้: ${JSON.stringify(pageSnapshot)}` : `- หน้าเว็บปัจจุบัน: ${pageContext || "theaclab.in.th"}`,
         ].join("\n")
       : [
           `You are "Nong Genome", a warm, intelligent, and approachable female AI research assistant for The AC Lab (Faculty of Science, Khon Kaen University, Thailand).`,
@@ -593,8 +680,8 @@ Deno.serve(async (req) => {
           authorStats.length ? `- Live Global Author Metrics (OpenAlex): ${JSON.stringify(authorStats)}` : "",
           `- Featured Lab Website Papers: ${JSON.stringify(papers)}`,
           livePapers.length ? `- Live Worldwide Publications with Verified DOIs (OpenAlex/Crossref): ${JSON.stringify(livePapers)}` : "",
-          Object.keys(extras).length ? `- Additional Lab Awards/Funding/Patents (CMS): ${JSON.stringify(extras)}` : "",
-          `- Current webpage: ${pageContext || "theaclab.in.th"}`,
+          Object.keys(extras).length ? `- All Live Website CMS Pages & Sitemap (auto-synced with future pages): ${JSON.stringify(extras).slice(0, 12000)}` : "",
+          pageSnapshot ? `- Live Content of the Page the Visitor Is Currently Viewing: ${JSON.stringify(pageSnapshot)}` : `- Current webpage: ${pageContext || "theaclab.in.th"}`,
         ].join("\n");
 
     const contents = [

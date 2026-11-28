@@ -295,7 +295,7 @@
 
   function refreshFromLiveSources() {
     if (!['http:', 'https:'].includes(location.protocol)) return;
-    fetch(assetURL('publication/site.json'))
+    fetch(assetURL('publication/site.json'), { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (Array.isArray(data?.papers) && data.papers.length) {
@@ -305,7 +305,7 @@
       })
       .catch(() => {});
 
-    fetch(assetURL('team/site.json'))
+    fetch(assetURL('team/site.json'), { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (Array.isArray(data?.members)) {
@@ -315,6 +315,7 @@
       })
       .catch(() => {});
 
+    // Always pull live Supabase CMS updates (newly added papers & researchers appear instantly!)
     if (window.ACLabData?.load) {
       window.ACLabData.load('publication')
         .then(data => {
@@ -328,6 +329,22 @@
         .then(data => {
           if (Array.isArray(data?.members)) {
             normalizeMemberList(data.members);
+            updateCounts();
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Also pull newly approved members from aclab_published_team_members directly
+    if (window.ACLabSupabase?.url && window.ACLabSupabase?.key) {
+      const url = window.ACLabSupabase.url.replace(/\/$/, '') + '/rest/v1/aclab_published_team_members?select=member_id,profile';
+      const headers = { apikey: window.ACLabSupabase.key, Accept: 'application/json' };
+      if (window.ACLabSupabase.key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + window.ACLabSupabase.key;
+      fetch(url, { headers, cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null))
+        .then(rows => {
+          if (Array.isArray(rows) && rows.length) {
+            normalizeMemberList(rows.map(r => r?.profile).filter(Boolean));
             updateCounts();
           }
         })
@@ -838,6 +855,25 @@
     return await liveLabResearchSearch(query, rLang);
   }
 
+  // Capture live visible content of ANY current page (including shop, portfolio, or brand-new future pages!)
+  function captureCurrentPageSnapshot() {
+    try {
+      const title = document.title || '';
+      const description = document.querySelector('meta[name="description"]')?.content || '';
+      const mainEl = document.querySelector('main') || document.body;
+      const clone = mainEl.cloneNode(true);
+      clone.querySelectorAll('script, style, svg, #nong-genome-bar, #nong-genome-fab, #nong-genome-drawer, .ng-welcome-stage').forEach(n => n.remove());
+      const excerpt = (clone.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1800);
+      const links = [...document.querySelectorAll('header nav a[href], .desktop-nav a[href]')]
+        .map(a => ({ label: (a.textContent || '').trim(), href: a.getAttribute('href') || '' }))
+        .filter(x => x.label && x.href)
+        .slice(0, 16);
+      return { title, description, excerpt, links };
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function askNongGenome(question) {
     const rLang = detectReplyLang(question);
 
@@ -857,6 +893,7 @@
             question,
             language: rLang,
             page: location.pathname,
+            pageSnapshot: captureCurrentPageSnapshot(),
             history: state.history.slice(-8),
             catalog: compactCatalog,
             members: state.members.map(m => ({ id: m.id, en: m.en, th: m.th, group: m.group })),
