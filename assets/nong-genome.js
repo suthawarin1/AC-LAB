@@ -267,8 +267,77 @@
     return `${authors} ${yr}${paper.title}. ${paper.journal || ''}${ref}.${doi}`.replace(/\s+/g, ' ').trim();
   }
 
+  function detectReplyLang(query) {
+    if (/[\u0E00-\u0E7F]/.test(query)) return 'th';
+    if (/[a-zA-Z]/.test(query)) return 'en';
+    return state.lang;
+  }
+
   function localSearch(query) {
     const q = String(query || '').toLowerCase().trim();
+    const rLang = detectReplyLang(query);
+    const L = COPY[rLang] || COPY.th;
+
+    // 1. Conversational & Lab Info Intents (handles natural Thai/EN questions + minor typos)
+    if (/ทำอ[ะั]?พ?ไร|ทำไรได้|ช่วยอ[ะั]?พ?ไร|ช่วยไร|สามารถทำ|คือใคร|แนะนำตัว|สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|what can you do|who are you|help me|\bhello\b|\bhi\b|\bhey\b/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? `สวัสดีครับ! ผมชื่อ "น้องจีโนม" ผู้ช่วย AI ของห้องปฏิบัติการ The AC Lab มหาวิทยาลัยขอนแก่นครับ\n\nสิ่งที่น้องจีโนมช่วยคุณได้:\n• ค้นหาและสรุปเปเปอร์วิจัยของแล็บ (ตอนนี้มี ${state.papers.length} เรื่อง) จากชื่อพืช สารสำคัญ ปีตีพิมพ์ หรือชื่อผู้วิจัย\n• เปิดลิงก์ DOI / ดาวน์โหลด PDF และคัดลอกอ้างอิงแบบ APA ได้ในคลิกเดียว\n• แนะนำข้อมูลห้องแล็บ แนวทางวิจัย 3 ด้านหลัก ทีมอาจารย์ และช่องทางติดต่อ\n\nลองกดคำถามด้านล่าง หรือพิมพ์หัวข้อที่สนใจได้เลยครับ!`
+          : `Hi! I'm Nong Genome, the AI research assistant for The AC Lab at Khon Kaen University.\n\nHere's what I can help you with:\n• Search & summarize The AC Lab's publications (${state.papers.length} papers indexed) by plant species, compounds, methods, year or author\n• Open DOI / PDF links and copy APA citations in one click\n• Share lab info, our 3 research areas, faculty team and contact details\n\nTry one of the questions below or ask me anything!`,
+        matchedPaperIds: [],
+        followUpQuestions: L.quickPrompts.slice(0, 3),
+        source: 'local',
+      };
+    }
+
+    if (/ติดต่อ|ที่อยู่|อยู่ไหน|อยู่ที|อีเมล|email|contact|address|location|campus|sc\.?03/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? 'ติดต่อ The AC Lab ได้ที่:\n• อีเมล: raccha@kku.ac.th\n• ที่อยู่: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น จ.ขอนแก่น 40002\n\nหากสนใจร่วมวิจัย ฝึกงาน หรือสอบถามเรื่องเปเปอร์ สามารถส่งอีเมลติดต่อห้องแล็บได้เลยครับ'
+          : 'You can reach The AC Lab at:\n• Email: raccha@kku.ac.th\n• Location: Room 3124, 1st Floor, SC.03 Building, Faculty of Science, Khon Kaen University, Khon Kaen 40002, Thailand.',
+        matchedPaperIds: [],
+        followUpQuestions: rLang === 'th'
+          ? ['ทีมอาจารย์ของแล็บมีใครบ้าง?', 'เปเปอร์ล่าสุดปี 2025–2026 มีเรื่องอะไรบ้าง?']
+          : ['Who leads The AC Lab?', 'What are the latest 2025–2026 publications?'],
+        source: 'local',
+      };
+    }
+
+    if (/หัวหน้าแล็บ|หัวหน้าทีม|อาจารย์.*ใคร|ทีมวิจัย|สมาชิก|who leads|principal investigator|\bteam\b|faculty/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? 'คณาจารย์หัวหน้าทีมวิจัย (Principal Investigators) ของ The AC Lab ได้แก่:\n1. ศ. ดร. อรุณรัตน์ ฉวีราช (Lead PI · สาขาชีววิทยา คณะวิทยาศาสตร์ มข.)\n2. รศ. ดร. ธวัดชัย ธานี (คณะสิ่งแวดล้อมและทรัพยากรศาสตร์ มมส.)\n3. ผศ. ดร. รุ่งลาวัลย์ สุดมูล (คณะนิติศาสตร์ มข.)\n\nพร้อมเครือข่ายคณาจารย์ผู้ร่วมวิจัยทั้งในไทย แคนาดา และมาเลเซีย สามารถดูอันดับและรายละเอียดเต็มได้ที่หน้า The Team ครับ'
+          : 'The AC Lab is led by Principal Investigators:\n1. Prof. Dr. Arunrat Chaveerach (Lead PI · Faculty of Science, KKU)\n2. Assoc. Prof. Dr. Tawatchai Tanee (Mahasarakham University)\n3. Asst. Prof. Dr. Runglawan Sudmoon (Khon Kaen University)\n\nAlongside national and international collaborators in Canada and Malaysia — explore the full ranked directory on The Team page.',
+        matchedPaperIds: state.papers.slice(0, 2).map(p => p.id),
+        followUpQuestions: L.quickPrompts.slice(0, 2),
+        source: 'local',
+      };
+    }
+
+    if (/เกี่ยวกับแล็บ|แล็บทำอะไร|วิจัยด้านไหน|ทำวิจัยเรื่องอะไร|about the lab|what does.*lab do|research area/i.test(q)) {
+      return {
+        answer: rLang === 'th'
+          ? 'The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น) ดำเนินงานวิจัยเชื่อมโยง 3 ศาสตร์หลักครับ:\n1. จีโนมิกส์พืช (Plant Genomics) — จีโนมคลอโรพลาสต์ เครื่องหมายพันธุกรรม และวิวัฒนาการ\n2. พฤกษเคมี (Phytochemistry) — สารสกัดและสารออกฤทธิ์จากพืชธรรมชาติ\n3. ชีวการแพทย์ (Biomedical Research) — ฤทธิ์ทางชีวภาพ ความเป็นพิษ และกลไกระดับเซลล์/ยีน'
+          : 'The AC Lab at Khon Kaen University connects three core research areas:\n1. Plant Genomics — chloroplast genomes, DNA markers & phylogenetics\n2. Phytochemistry — plant-derived natural compounds & chemical profiling\n3. Biomedical Research — bioactivity, toxicity testing & molecular mechanisms.',
+        matchedPaperIds: state.papers.slice(0, 3).map(p => p.id),
+        followUpQuestions: L.quickPrompts.slice(1, 3),
+        source: 'local',
+      };
+    }
+
+    if (/ทั้งหมด|กี่เรื่อง|มีเปเปอร์อะไรบ้าง|รายชื่อเปเปอร์|all papers|list.*papers|how many papers/i.test(q)) {
+      const sorted = [...state.papers].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+      return {
+        answer: rLang === 'th'
+          ? `ตอนนี้ในคลังข้อมูลของ The AC Lab มีผลงานวิจัยทั้งหมด ${sorted.length} เรื่อง (ปี 2022–2026) น้องจีโนมคัดมาให้ดูทั้งหมดด้านล่างนี้ครับ:`
+          : `The AC Lab currently has ${sorted.length} indexed publications (2022–2026). Here they are:`,
+        matchedPaperIds: sorted.map(p => p.id),
+        followUpQuestions: L.quickPrompts.slice(1, 3),
+        source: 'local',
+      };
+    }
+
+    // 2. Research Paper Keyword + Bilingual Synonym Search
     const expanded = new Set(q.split(/[\s,?.!–-]+/).filter(w => w.length >= 2));
     for (const group of SYNONYMS) {
       if (group.some(term => q.includes(term))) {
@@ -306,7 +375,7 @@
 
     if (matches.length) {
       return {
-        answer: t().localFound(matches.length, query),
+        answer: L.localFound(matches.length, query),
         matchedPaperIds: matches.map(p => p.id),
         followUpQuestions: [],
         source: 'local',
@@ -318,9 +387,9 @@
       .slice(0, 2);
 
     return {
-      answer: t().localNone(query),
+      answer: L.localNone(query),
       matchedPaperIds: latest.map(p => p.id),
-      followUpQuestions: t().quickPrompts.slice(0, 2),
+      followUpQuestions: L.quickPrompts.slice(0, 2),
       source: 'local',
     };
   }
@@ -353,7 +422,7 @@
         signal: AbortSignal.timeout(cfg.timeoutMs),
         body: JSON.stringify({
           question,
-          language: state.lang,
+          language: detectReplyLang(question),
           history: state.history.slice(-6),
           catalog: compactCatalog,
         }),
