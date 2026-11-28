@@ -1,10 +1,11 @@
-// Supabase Edge Function: nong-genome (Agentic 2-Step Gemini AI + Flexible Live OpenAlex/Crossref DOI Engine)
+// Supabase Edge Function: nong-genome
+// Agentic Gemini AI + Global OpenAlex Author & Career Works + Crossref + Live Google Search Grounding
 //
-// How it works:
-//   Step 1 (Gemini Planner): Understands ANY free-form Thai/English question, translates ANY scientific/plant/medical
-//           concept into optimal English search queries, and picks relevant AC Lab researchers automatically.
-//   Step 2 (Live Academic Search): Queries OpenAlex + Crossref in parallel for real peer-reviewed papers, abstracts & DOIs.
-//   Step 3 (Gemini Synthesis): Reads the real abstracts & full AC Lab CMS data to answer naturally, flexibly & accurately.
+// Features:
+//   - Searches ALL worldwide publications & DOIs of Prof. Arunrat Chaveerach & all AC Lab researchers (OpenAlex Author ID + Works + Crossref)
+//   - Pulls live global career stats (total works, total citations, h-index, top topics, ORCID)
+//   - Uses Gemini Google Search Grounding (tools: [{ google_search: {} }]) for external web info beyond the website
+//   - Speaks warmly as "น้อง Genome" (female persona: "ค่ะ / นะคะ")
 //
 // Setup on Supabase Dashboard:
 //   1. Edge Functions -> Secrets -> GEMINI_API_KEY = <your Gemini API key>
@@ -60,6 +61,18 @@ interface Member {
   role?: string;
 }
 
+interface AuthorProfileStats {
+  name: string;
+  openAlexId: string;
+  orcid: string;
+  worksCount: number;
+  citedByCount: number;
+  hIndex: number;
+  i10Index: number;
+  institutions: string[];
+  topTopics: string[];
+}
+
 interface PaperRecord {
   id: string;
   title: string;
@@ -100,7 +113,88 @@ function reconstructAbstract(inverted: Record<string, number[]> | null | undefin
   return text.length > 360 ? text.slice(0, 357) + "…" : text;
 }
 
-async function fetchOpenAlex(query: string, verifyAuthors: string[], yearFrom?: number, perPage = 8): Promise<PaperRecord[]> {
+// Fetch live global OpenAlex Author Profile (total works, citations, h-index, ORCID, topics)
+async function fetchOpenAlexAuthor(authorName: string): Promise<AuthorProfileStats | null> {
+  try {
+    const url = new URL("https://api.openalex.org/authors");
+    url.searchParams.set("search", authorName);
+    url.searchParams.set("per-page", "5");
+    url.searchParams.set("select", "id,display_name,orcid,works_count,cited_by_count,summary_stats,last_known_institutions,topics");
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = Array.isArray(data?.results) ? data.results : [];
+    if (!list.length) return null;
+
+    // Prefer Thailand / Khon Kaen University / Mahasarakham match or highest works_count
+    const best = list.find((a: { last_known_institutions?: { display_name?: string; country_code?: string }[] }) =>
+      (a.last_known_institutions || []).some((inst) => /khon kaen|mahasarakham|ottawa|inti/i.test(inst?.display_name || "") || inst?.country_code === "TH")
+    ) || list.sort((a: { works_count?: number }, b: { works_count?: number }) => (b.works_count || 0) - (a.works_count || 0))[0];
+
+    if (!best?.id) return null;
+    return {
+      name: best.display_name || authorName,
+      openAlexId: String(best.id).replace("https://openalex.org/", ""),
+      orcid: best.orcid || "",
+      worksCount: Number(best.works_count || 0),
+      citedByCount: Number(best.cited_by_count || 0),
+      hIndex: Number(best.summary_stats?.h_index || 0),
+      i10Index: Number(best.summary_stats?.i10_index || 0),
+      institutions: (best.last_known_institutions || []).map((i: { display_name?: string }) => i?.display_name).filter(Boolean).slice(0, 3),
+      topTopics: (best.topics || []).map((t: { display_name?: string }) => t?.display_name).filter(Boolean).slice(0, 6),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Fetch ALL worldwide publications by OpenAlex Author ID (not limited to the website!)
+async function fetchOpenAlexWorksByAuthorId(authorId: string, keywords: string, sortBy: "cited" | "latest" | "relevance", yearFrom?: number, perPage = 10): Promise<PaperRecord[]> {
+  try {
+    const url = new URL("https://api.openalex.org/works");
+    const filters = [`authorships.author.id:${authorId}`];
+    if (yearFrom && yearFrom >= 1990 && yearFrom <= 2030) {
+      filters.push(`from_publication_date:${yearFrom}-01-01`);
+    }
+    url.searchParams.set("filter", filters.join(","));
+    if (keywords) url.searchParams.set("search", keywords);
+    url.searchParams.set("per-page", String(perPage));
+    const sortMap = {
+      cited: "cited_by_count:desc",
+      latest: "publication_year:desc",
+      relevance: keywords ? "relevance_score:desc" : "publication_year:desc",
+    };
+    url.searchParams.set("sort", sortMap[sortBy]);
+    url.searchParams.set("select", "id,doi,title,publication_year,cited_by_count,primary_location,authorships,open_access,abstract_inverted_index");
+
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(7000) });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const out: PaperRecord[] = [];
+    for (const w of data?.results || []) {
+      const authors = (w.authorships || []).map((a: { author?: { display_name?: string } }) => a?.author?.display_name).filter(Boolean);
+      const doi = cleanDOI(w.doi);
+      const abs = reconstructAbstract(w.abstract_inverted_index);
+      out.push({
+        id: "oa-" + (doi || w.id),
+        title: w.title || "Untitled",
+        authors,
+        journal: w.primary_location?.source?.display_name || "",
+        year: w.publication_year || "",
+        doi,
+        pdf: w.open_access?.oa_url || w.primary_location?.pdf_url || "",
+        citedBy: typeof w.cited_by_count === "number" ? w.cited_by_count : null,
+        summary: { en: abs, th: abs },
+        sourceTag: "openalex",
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchOpenAlexSearch(query: string, verifyAuthors: string[], yearFrom?: number, perPage = 8): Promise<PaperRecord[]> {
   try {
     const url = new URL("https://api.openalex.org/works");
     url.searchParams.set("search", query);
@@ -272,9 +366,53 @@ async function callGeminiJSON(apiKey: string, models: string[], systemText: stri
       return { ok: true, model, parsed: safeParseModelJSON(rawText) };
     }
     lastErr = `${model}: HTTP ${res.status} ${(await res.text()).slice(0, 180)}`;
-    console.error("Gemini attempt failed:", lastErr);
+    console.error("Gemini JSON attempt failed:", lastErr);
   }
   return { ok: false, error: lastErr, model: "", parsed: null };
+}
+
+// Call Gemini with LIVE Google Search Grounding (finds external web info beyond the AC Lab website!)
+async function callGeminiGroundedWeb(apiKey: string, models: string[], systemText: string, contents: unknown[]) {
+  let lastErr = "";
+  for (const model of models) {
+    const genConfig: Record<string, unknown> = {
+      temperature: 0.55,
+      maxOutputTokens: 2048,
+    };
+    if (model.includes("2.5")) genConfig.thinkingConfig = { thinkingBudget: 0 };
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemText }] },
+        contents,
+        tools: [{ google_search: {} }],
+        generationConfig: genConfig,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const cand = data?.candidates?.[0];
+      const text = cand?.content?.parts?.map((p: { text?: string }) => p.text || "").join("").trim() || "";
+      const chunks = cand?.groundingMetadata?.groundingChunks || [];
+      const webSources: { title: string; url: string }[] = [];
+      const seenUrl = new Set<string>();
+      for (const ch of chunks) {
+        const uri = ch?.web?.uri;
+        const title = ch?.web?.title || uri;
+        if (uri && !seenUrl.has(uri)) {
+          seenUrl.add(uri);
+          webSources.push({ title: String(title).slice(0, 80), url: String(uri) });
+        }
+      }
+      if (text) return { ok: true, model, text, webSources: webSources.slice(0, 5) };
+    }
+    lastErr = `${model}: HTTP ${res.status} ${(await res.text()).slice(0, 180)}`;
+    console.error("Gemini Grounded Web attempt failed:", lastErr);
+  }
+  return { ok: false, error: lastErr, model: "", text: "", webSources: [] as { title: string; url: string }[] };
 }
 
 Deno.serve(async (req) => {
@@ -284,7 +422,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (req.method === "GET") {
     return new Response(
-      JSON.stringify({ ok: true, service: "nong-genome", mode: "agentic-2step", hasGeminiKey: Boolean(Deno.env.get("GEMINI_API_KEY")) }),
+      JSON.stringify({ ok: true, service: "nong-genome", mode: "global-research-grounded", hasGeminiKey: Boolean(Deno.env.get("GEMINI_API_KEY")) }),
       { status: 200, headers },
     );
   }
@@ -308,36 +446,42 @@ Deno.serve(async (req) => {
 
     if (!question) return new Response(JSON.stringify({ error: "Question is required." }), { status: 400, headers });
 
-    const preferredModel = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
-    const fastModels = [...new Set(["gemini-2.5-flash-lite", preferredModel, "gemini-2.5-flash", "gemini-2.0-flash"])];
-    const mainModels = [...new Set([preferredModel, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])];
+    const preferredModel = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
+    const fastModels = [...new Set(["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", preferredModel, "gemini-2.5-flash"])];
+    const mainModels = [...new Set([preferredModel, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
 
     const { papers, members, extras } = await loadLabKnowledge(clientCatalog, clientMembers);
 
     // -----------------------------------------------------------------------
-    // STEP 1: Gemini Smart Research Planner (Flexible for ANY Thai/EN query!)
+    // STEP 1: Gemini Smart Research & External Web Planner
     // -----------------------------------------------------------------------
     const plannerPrompt = [
-      `You are a research search planner for The AC Lab (Khon Kaen University).`,
+      `You are a research planner for The AC Lab (Khon Kaen University).`,
       `Lab researchers: ${members.map((m) => `${m.en}${m.th ? ` (${m.th})` : ""}`).join("; ")}`,
-      `Analyze the user's message (handle typos/slang in Thai or English) and decide if live academic paper lookup is helpful:`,
-      `- searchMode = "none": casual greetings, general chat, asking lab name/contact/team/methods, or pure conceptual questions not asking for papers.`,
-      `- searchMode = "lab": user asks for research/papers/publications/DOIs of The AC Lab, a lab member, or any plant/compound/disease/method topic to find what the lab published.`,
-      `- searchMode = "global": user explicitly asks to search general scientific papers outside the lab.`,
-      `- targetAuthors: array of exact English names from the lab list above if specific researcher(s) are mentioned, else [] (which will search top PIs).`,
-      `- englishKeywords: concise, high-signal English scientific search terms translated from the user's query (e.g. "กัญชา" -> "Cannabis", "พืชกินแมลง" -> "Nepenthes", "เบาหวาน" -> "diabetes", "ต้านอักเสบ" -> "anti-inflammatory", "จีโนม" -> "chloroplast genome"). Leave "" if user wants all recent papers by an author.`,
-      `- yearFrom: integer year if specified (else 0).`,
+      `Analyze the user's message (handle typos/slang in Thai or English):`,
+      `- searchMode = "none": simple greetings or contact/address questions.`,
+      `- searchMode = "lab": user asks for publications, DOIs, career works, or research topics of Prof. Arunrat Chaveerach or any AC Lab researcher (including worldwide papers beyond the website!).`,
+      `- searchMode = "global": user explicitly asks for papers from researchers outside The AC Lab.`,
+      `- needsWebSearch = true: user asks for EXTERNAL information beyond the website (e.g., biography, education, news, honours, KKU profile, career overview of Prof. Arunrat Chaveerach or other researchers) OR asks general knowledge/science explanation questions (e.g. "chloroplast genome คือไร", "what is qRT-PCR", "DNA barcoding คืออะไร", general biology/chemistry/medical concepts).`,
+      `- requestedCount: exact integer number of papers the user asked for (e.g. "ขอ 1 เรื่อง" / "สักเรื่อง" -> 1, "2 เรื่อง" -> 2, "ทั้งหมด" -> 6). If not specified, return 0 (meaning default 2-3 concise papers, or 0 for pure definitions/chat).`,
+      `- sortOrder = "cited" if user asks for most-cited/top/famous papers, "latest" if recent/newest/all papers, else "relevance".`,
+      `- targetAuthors: exact English names from the lab list if mentioned (e.g. ["Arunrat Chaveerach"]), else [].`,
+      `- englishKeywords: concise English scientific search terms translated from the user's query (leave "" if asking for an author's general/all/top papers).`,
+      `- yearFrom: integer year if mentioned, else 0.`,
     ].join("\n");
 
     const plannerSchema = {
       type: "OBJECT",
       properties: {
         searchMode: { type: "STRING" },
+        needsWebSearch: { type: "BOOLEAN" },
+        requestedCount: { type: "INTEGER" },
+        sortOrder: { type: "STRING" },
         targetAuthors: { type: "ARRAY", items: { type: "STRING" } },
         englishKeywords: { type: "STRING" },
         yearFrom: { type: "INTEGER" },
       },
-      required: ["searchMode", "targetAuthors", "englishKeywords", "yearFrom"],
+      required: ["searchMode", "needsWebSearch", "requestedCount", "sortOrder", "targetAuthors", "englishKeywords", "yearFrom"],
     };
 
     const planRes = await callGeminiJSON(
@@ -350,32 +494,51 @@ Deno.serve(async (req) => {
       0.1,
     );
 
+    const plan = planRes.ok && planRes.parsed
+      ? planRes.parsed
+      : { searchMode: "lab", needsWebSearch: /อรุณรัตน์|arunrat|ประวัติ|ข้อมูลเพิ่มเติม|รางวัล|ข่าว/i.test(question), sortOrder: "relevance", targetAuthors: [], englishKeywords: "", yearFrom: 0 };
+
     // -----------------------------------------------------------------------
-    // STEP 2: Parallel Live OpenAlex + Crossref DOI Search (if planner says so)
+    // STEP 2: Pull Worldwide Author Profiles (h-index, total works) + Live Works + DOIs
     // -----------------------------------------------------------------------
     let livePapers: PaperRecord[] = [];
-    if (planRes.ok && planRes.parsed && planRes.parsed.searchMode !== "none") {
-      const mode = String(planRes.parsed.searchMode || "lab");
-      const keywords = String(planRes.parsed.englishKeywords || "").trim();
-      const yearFrom = Number(planRes.parsed.yearFrom) || undefined;
-      const requestedAuthors: string[] = Array.isArray(planRes.parsed.targetAuthors)
-        ? planRes.parsed.targetAuthors.filter((x: unknown) => typeof x === "string" && x.trim())
-        : [];
+    const authorStats: AuthorProfileStats[] = [];
 
+    const keywords = String(plan.englishKeywords || "").trim();
+    const yearFrom = Number(plan.yearFrom) || undefined;
+    const sortOrder = (["cited", "latest", "relevance"].includes(plan.sortOrder) ? plan.sortOrder : "relevance") as "cited" | "latest" | "relevance";
+    const requestedAuthors: string[] = Array.isArray(plan.targetAuthors)
+      ? plan.targetAuthors.filter((x: unknown) => typeof x === "string" && x.trim())
+      : [];
+
+    if (plan.searchMode !== "none" || requestedAuthors.length > 0) {
       const allLabNames = members.map((m) => m.en);
       const piNames = members.filter((m) => m.group === "pi").map((m) => m.en);
 
-      if (mode === "global" && keywords) {
-        livePapers = await fetchOpenAlex(keywords, [], yearFrom, 6);
+      if (plan.searchMode === "global" && keywords) {
+        livePapers = await fetchOpenAlexSearch(keywords, [], yearFrom, 8);
       } else {
         const searchAuthors = requestedAuthors.length ? requestedAuthors.slice(0, 3) : piNames.slice(0, 3);
         const verifyAuthors = requestedAuthors.length ? requestedAuthors : allLabNames;
-        const tasks = searchAuthors.map(async (author) => {
-          const oa = await fetchOpenAlex([author, keywords].filter(Boolean).join(" "), verifyAuthors, yearFrom, 8);
+
+        // Fetch full OpenAlex Author Profile (global career stats + exact Author ID) for targeted researchers!
+        const profileTasks = searchAuthors.map((name) => fetchOpenAlexAuthor(name));
+        const profiles = await Promise.all(profileTasks);
+
+        const workTasks = searchAuthors.map(async (author, idx) => {
+          const prof = profiles[idx];
+          if (prof) {
+            authorStats.push(prof);
+            // Pull directly by verified OpenAlex Author ID -> covers ALL worldwide papers of Prof. Arunrat (100+ papers)!
+            const byId = await fetchOpenAlexWorksByAuthorId(prof.openAlexId, keywords, sortOrder, yearFrom, requestedAuthors.length === 1 ? 12 : 7);
+            if (byId.length) return byId;
+          }
+          const oa = await fetchOpenAlexSearch([author, keywords].filter(Boolean).join(" "), verifyAuthors, yearFrom, 8);
           if (oa.length) return oa;
           return await fetchCrossref(author, keywords, verifyAuthors, 6);
         });
-        const batches = await Promise.all(tasks);
+
+        const batches = await Promise.all(workTasks);
         const seen = new Set<string>();
         for (const p of batches.flat()) {
           const key = cleanDOI(p.doi).toLowerCase() || p.title.toLowerCase().slice(0, 60);
@@ -383,38 +546,36 @@ Deno.serve(async (req) => {
           seen.add(key);
           livePapers.push(p);
         }
-        livePapers.sort((a, b) => Number(b.year || 0) - Number(a.year || 0) || (b.citedBy || 0) - (a.citedBy || 0));
-        livePapers = livePapers.slice(0, 10);
+        if (sortOrder === "cited") {
+          livePapers.sort((a, b) => (b.citedBy || 0) - (a.citedBy || 0) || Number(b.year || 0) - Number(a.year || 0));
+        } else {
+          livePapers.sort((a, b) => Number(b.year || 0) - Number(a.year || 0) || (b.citedBy || 0) - (a.citedBy || 0));
+        }
+        livePapers = livePapers.slice(0, 12);
       }
     }
 
     // -----------------------------------------------------------------------
-    // STEP 3: Gemini Deep Synthesis & Natural Free-Form Response
+    // STEP 3: Gemini Deep Synthesis (with Live Google Search Grounding when external info is needed!)
     // -----------------------------------------------------------------------
     const allById = new Map<string, PaperRecord>();
     for (const p of papers) allById.set(p.id, p);
     for (const p of livePapers) allById.set(p.id, p);
 
-    const answerPrompt = [
+    const basePersona = [
       `คุณคือ "น้อง Genome" (Nong Genome) ผู้ช่วย AI นักวิจัยอัจฉริยะประจำห้องปฏิบัติการ The AC Lab คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น`,
       `บุคลิก: เป็นนักวิจัยหญิงรุ่นน้องที่น่ารัก อบอุ่น ฉลาด ยืดหยุ่น คุยสนุก อธิบายเรื่องยากให้เข้าใจง่าย แทนตัวเองว่า "น้อง Genome" หรือ "หนู" และใช้คำลงท้ายสุภาพผู้หญิง "ค่ะ / นะคะ" เสมอ (ห้ามใช้ "ครับ" หรือ "ผม")`,
       `ภาษา: ตอบเป็นภาษาเดียวกับผู้ใช้ (${language === "th" ? "ภาษาไทย" : "English"}) และเข้าใจภาษาพูด/คำพิมพ์ผิดได้เป็นธรรมชาติ`,
       ``,
-      `แนวทางการตอบ (อิสระและมีประโยชน์สูงสุด):`,
-      `1. ตอบได้ทุกเรื่องอย่างอิสระ: ทักทาย, แนะนำแล็บ, แนะนำอาจารย์, อธิบายความรู้ชีววิทยา/จีโนมิกส์/พฤกษเคมี/ชีวการแพทย์, แนะนำไอเดียทำวิจัย/โครงงาน, เปรียบเทียบเปเปอร์, แปลและสรุป abstract ภาษาอังกฤษให้เข้าใจง่ายเป็นภาษาไทย`,
-      `2. เมื่อมีเปเปอร์จริงจากคลังแล็บหรือผลค้นหาสด OpenAlex/Crossref ที่เกี่ยวข้อง: สรุปประเด็นสำคัญให้เข้าใจง่าย ระบุปี/วารสาร/DOI จริงได้ และใส่ id ลงใน selectedPaperIds เพื่อให้หน้าเว็บแสดงการ์ดเปเปอร์พร้อมปุ่มเปิด DOI/PDF`,
-      `3. ห้ามแต่งชื่อเปเปอร์ ผู้แต่ง หรือ DOI ขึ้นมาเองเด็ดขาด และถ้าผู้ใช้แค่คุยทั่วไปหรือถามข้อมูลแล็บที่ไม่ต้องแนบการ์ดเปเปอร์ ให้ส่ง selectedPaperIds เป็น [] (อย่ายัดเปเปอร์ที่ไม่เกี่ยว)`,
-      `4. สร้าง followUpQuestions 2-3 ข้อสั้นๆ ที่ชวนคุยต่อได้อย่างเป็นธรรมชาติ`,
-      ``,
       `ข้อมูลห้องปฏิบัติการ The AC Lab:`,
       `- ชื่อแล็บ: The AC Lab (TheACLab) คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น`,
       `- ที่ตั้ง: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น จ.ขอนแก่น 40002 | อีเมล: raccha@kku.ac.th | เว็บไซต์: https://theaclab.in.th`,
-      `- งานวิจัย 3 ด้านหลัก: 1) จีโนมิกส์พืช (Plant Genomics) 2) พฤกษเคมี (Phytochemistry) 3) ชีวการแพทย์และนวัตกรรมผลิตภัณฑ์ (Biomedical Research & Product Innovation)`,
       `- ทีมนักวิจัย (${members.length} ท่าน): ${JSON.stringify(members)}`,
+      authorStats.length ? `- สถิติผลงานวิจัยระดับนานาชาติ (ดึงสดจาก OpenAlex ทั่วโลก): ${JSON.stringify(authorStats)}` : "",
       `- คลังเปเปอร์เด่นบนเว็บ: ${JSON.stringify(papers)}`,
-      livePapers.length ? `- ผลค้นหาเปเปอร์สดพร้อม DOI จริงที่ดึงมาให้สำหรับคำถามนี้: ${JSON.stringify(livePapers)}` : "",
+      livePapers.length ? `- ผลงานวิจัยระดับนานาชาติพร้อม DOI จริงที่ดึงสดจากทั่วโลก (OpenAlex/Crossref): ${JSON.stringify(livePapers)}` : "",
       Object.keys(extras).length ? `- ข้อมูลรางวัล/ทุนวิจัย/สิทธิบัตรจาก CMS: ${JSON.stringify(extras)}` : "",
-      `- หน้าเว็บที่ผู้ใช้เปิดอยู่: ${pageContext || "theaclab.in.th"}`,
+      `- หน้าเว็บปัจจุบัน: ${pageContext || "theaclab.in.th"}`,
     ].join("\n");
 
     const contents = [
@@ -426,6 +587,65 @@ Deno.serve(async (req) => {
         })),
       { role: "user", parts: [{ text: question }] },
     ];
+
+    const requestedCount = Number(plan.requestedCount) > 0
+      ? Math.min(8, Number(plan.requestedCount))
+      : (/ทั้งหมด|all\s+papers|list\s+all/i.test(question) ? 6 : 3);
+    const isConceptQuestion = /คืออะไร|คือไร|หมายถึงอะไร|อธิบาย|ต่างกันยังไง|what is|explain|define/i.test(question);
+
+    // If user asks for external info beyond the website OR general science definitions -> use LIVE Google Search Grounding!
+    if (plan.needsWebSearch || isConceptQuestion) {
+      const webPrompt = [
+        basePersona,
+        ``,
+        `คำสั่งสำคัญในการตอบให้เป็นธรรมชาติ (ห้ามตอบแข็งทื่อ!):`,
+        `- ตอบอย่างเป็นมิตร อบอุ่น อ่านง่ายเหมือนรุ่นน้องนักวิจัยอธิบายให้เพื่อนหรืออาจารย์ฟัง ใช้คำลงท้าย "ค่ะ / นะคะ"`,
+        `- หากผู้ใช้ถามความรู้ทางวิทยาศาสตร์ทั่วไป (เช่น chloroplast genome คืออะไร, DNA barcode, qRT-PCR, สารพฤกษเคมี) ให้อธิบายแนวคิดอย่างชัดเจน เป็นลำดับขั้น ยกตัวอย่างเข้าใจง่าย และเชื่อมโยงสั้นๆ ว่าที่ The AC Lab นำไปใช้ในงานวิจัยอย่างไร`,
+        `- หากผู้ใช้ถามข้อมูลเพิ่มเติมของ ศ. ดร. อรุณรัตน์ ฉวีราช หรือนักวิจัยในแล็บ ใช้ Google Search ร่วมกับสถิติ OpenAlex ด้านบนสรุปให้ครบถ้วน น่าอ่าน`,
+        `- ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเองเด็ดขาด`,
+      ].join("\n");
+
+      const webRes = await callGeminiGroundedWeb(apiKey, mainModels, webPrompt, contents);
+      if (webRes.ok && webRes.text) {
+        const paperLimit = Number(plan.requestedCount) > 0 ? requestedCount : (isConceptQuestion ? 1 : 3);
+        const topExternal = livePapers.slice(0, paperLimit);
+        const followUps = language === "th"
+          ? [
+              "ขอเปเปอร์ที่เกี่ยวข้องของแล็บ 1 เรื่องพร้อม DOI",
+              "เปเปอร์ของ ศ. ดร. อรุณรัตน์ ที่ถูกอ้างอิงมากที่สุด",
+              "ข้อมูลเพิ่มเติมและผลงานทั่วโลกของ ศ. ดร. อรุณรัตน์",
+            ]
+          : [
+              "Show 1 related lab paper with DOI",
+              "Most cited worldwide papers by Prof. Arunrat Chaveerach",
+              "More external info about Prof. Arunrat Chaveerach",
+            ];
+        return new Response(
+          JSON.stringify({
+            answer: webRes.text,
+            matchedPaperIds: [],
+            externalPapers: topExternal,
+            authorStats: isConceptQuestion ? [] : authorStats.slice(0, 2),
+            webSources: webRes.webSources,
+            model: webRes.model + " + Google Search",
+            followUpQuestions: followUps,
+          }),
+          { status: 200, headers },
+        );
+      }
+    }
+
+    // Standard structured JSON synthesis (respects exact requested paper count!)
+    const answerPrompt = [
+      basePersona,
+      ``,
+      `แนวทางการตอบ:`,
+      `1. ตอบอย่างเป็นธรรมชาติ อบอุ่น เป็นกันเอง ไม่ตอบทื่อๆ ใช้คำลงท้าย "ค่ะ / นะคะ" อธิบาย/แปลสรุป abstract ภาษาอังกฤษเป็นภาษาไทยที่เข้าใจง่าย`,
+      `2. หากผู้ใช้ระบุจำนวนเปเปอร์ที่ต้องการ (เช่น ขอ 1 เรื่อง) ให้เลือกใส่ selectedPaperIds **ตรงตามจำนวนที่ขอเป๊ะคือไม่เกิน ${requestedCount} เรื่องเท่านั้น** (อย่าส่งมาทั้งหมดถ้าผู้ใช้ขอแค่ 1 เรื่อง!)`,
+      `3. หากมีสถิติผลงานทั่วโลกใน authorStats (จำนวนเปเปอร์ทั่วโลก, จำนวนอ้างอิง, h-index) สามารถนำมาเล่าเสริมได้อย่างแม่นยำ`,
+      `4. เลือกเฉพาะ id เปเปอร์จริงที่เกี่ยวข้องจากคลังบนเว็บหรือผลค้นหาสด OpenAlex/Crossref (ถ้าเป็นการคุยทั่วไปให้ส่ง []) ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเอง`,
+      `5. สร้าง followUpQuestions 2-3 ข้อสั้นๆ ที่ชวนคุยต่อได้น่าสนใจ`,
+    ].join("\n");
 
     const answerSchema = {
       type: "OBJECT",
@@ -453,7 +673,7 @@ Deno.serve(async (req) => {
       seen.add(id);
       if (localIds.has(id)) matchedPaperIds.push(id);
       else externalPapers.push(allById.get(id)!);
-      if (matchedPaperIds.length + externalPapers.length >= 6) break;
+      if (matchedPaperIds.length + externalPapers.length >= requestedCount) break;
     }
 
     return new Response(
@@ -461,6 +681,8 @@ Deno.serve(async (req) => {
         answer: String(ansRes.parsed.answer || "").trim(),
         matchedPaperIds,
         externalPapers,
+        authorStats: authorStats.slice(0, 2),
+        webSources: [],
         model: ansRes.model,
         followUpQuestions: Array.isArray(ansRes.parsed.followUpQuestions)
           ? ansRes.parsed.followUpQuestions.map((s: unknown) => String(s).trim()).filter(Boolean).slice(0, 3)

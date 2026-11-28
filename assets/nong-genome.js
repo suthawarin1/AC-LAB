@@ -405,6 +405,72 @@
     });
   }
 
+  // Fetch live global OpenAlex Author Profile (total works, citations, h-index, ORCID)
+  async function fetchOpenAlexAuthorProfile(authorName) {
+    try {
+      const url = new URL('https://api.openalex.org/authors');
+      url.searchParams.set('search', authorName);
+      url.searchParams.set('per-page', '5');
+      url.searchParams.set('select', 'id,display_name,orcid,works_count,cited_by_count,summary_stats,last_known_institutions,topics');
+      const res = await fetch(url.href, { signal: AbortSignal.timeout(6500) });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const list = Array.isArray(data?.results) ? data.results : [];
+      if (!list.length) return null;
+      const best = list.find(a =>
+        (a.last_known_institutions || []).some(inst => /khon kaen|mahasarakham|ottawa|inti/i.test(inst?.display_name || '') || inst?.country_code === 'TH')
+      ) || list.sort((a, b) => (b.works_count || 0) - (a.works_count || 0))[0];
+      if (!best?.id) return null;
+      return {
+        name: best.display_name || authorName,
+        openAlexId: String(best.id).replace('https://openalex.org/', ''),
+        orcid: best.orcid || '',
+        worksCount: Number(best.works_count || 0),
+        citedByCount: Number(best.cited_by_count || 0),
+        hIndex: Number(best.summary_stats?.h_index || 0),
+        i10Index: Number(best.summary_stats?.i10_index || 0),
+        institutions: (best.last_known_institutions || []).map(i => i?.display_name).filter(Boolean).slice(0, 3),
+        topTopics: (best.topics || []).map(x => x?.display_name).filter(Boolean).slice(0, 5),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Pull ALL worldwide publications by OpenAlex Author ID (not limited to website!)
+  async function searchOpenAlexByAuthorId(authorId, topic, sortMostCited = false, perPage = 10) {
+    const url = new URL('https://api.openalex.org/works');
+    url.searchParams.set('filter', `authorships.author.id:${authorId}`);
+    if (topic) url.searchParams.set('search', topic);
+    url.searchParams.set('per-page', String(perPage));
+    url.searchParams.set('sort', sortMostCited ? 'cited_by_count:desc' : (topic ? 'relevance_score:desc' : 'publication_year:desc'));
+    url.searchParams.set('select', 'id,doi,title,publication_year,cited_by_count,primary_location,authorships,open_access,abstract_inverted_index');
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(9000) });
+    if (!res.ok) throw new Error('OpenAlex Author Works HTTP ' + res.status);
+    const data = await res.json();
+    const results = [];
+    for (const w of data?.results || []) {
+      const authors = (w.authorships || []).map(a => a?.author?.display_name).filter(Boolean);
+      const doi = cleanDOI(w.doi);
+      const journal = w.primary_location?.source?.display_name || '';
+      const pdf = w.open_access?.oa_url || w.primary_location?.pdf_url || '';
+      const abs = reconstructAbstract(w.abstract_inverted_index);
+      results.push({
+        id: 'oa-' + (doi || w.id || Math.random().toString(36).slice(2)),
+        title: w.title || 'Untitled',
+        authors,
+        journal,
+        year: w.publication_year || '',
+        doi,
+        pdf,
+        citedBy: typeof w.cited_by_count === 'number' ? w.cited_by_count : null,
+        summary: { en: abs, th: abs },
+        sourceTag: 'openalex',
+      });
+    }
+    return results;
+  }
+
   // Live OpenAlex Search across lab members + optional topic
   async function searchOpenAlex(authorQuery, topic, targetMembers, perPage = 10) {
     const q = [authorQuery, topic].filter(Boolean).join(' ').trim();
@@ -497,6 +563,107 @@
     return out;
   }
 
+  function extractRequestedCount(query) {
+    const q = String(query || '').toLowerCase();
+    const numMatch = q.match(/(\d+)\s*(?:เรื่อง|เปเปอร์|ฉบับ|งาน|บทความ|papers?|articles?|studies?)/i)
+      || q.match(/(?:ขอ|เอา|หา|แสดง|show|give|find)\s*(?:เปเปอร์|วิจัย|งานวิจัย|paper|papers)?\s*(\d+)/i);
+    if (numMatch) return Math.max(1, Math.min(10, Number(numMatch[1])));
+    if (/สัก\s*(?:1|หนึ่ง)?\s*(?:เรื่อง|เปเปอร์)|หนึ่งเรื่อง|เรื่องเดียว|a\s+paper|one\s+paper|1\s+paper/i.test(q)) return 1;
+    if (/ทั้งหมด|ทุกเรื่อง|all\s+papers|list\s+all/i.test(q)) return 8;
+    return 3; // Clean concise default instead of dumping 8-10 cards!
+  }
+
+  // Friendly science concept explainer + live Wikipedia summary fallback for general questions ("chloroplast genome คือไร" etc.)
+  const SCIENCE_CONCEPTS = [
+    {
+      re: /chloroplast\s*genome|plastid\s*genome|plastome|จีโนมคลอโรพลาสต์|จีโนมพลาสติด/i,
+      th: 'Chloroplast genome (จีโนมคลอโรพลาสต์ หรือ Plastid genome / Plastome) คือสารพันธุกรรม (DNA) วงกลมที่อยู่ภายในคลอโรพลาสต์ของพืชค่ะ\n\nจุดเด่นที่นักวิจัยนิยมใช้ศึกษา:\n• ขนาดกะทัดรัด (ประมาณ 120–160 kb) และมีโครงสร้างค่อนข้างอนุรักษ์ (มี 4 ส่วนหลัก: LSC, SSC และ IRa/IRb)\n• มักถ่ายทอดทางฝ่ายแม่ (maternal inheritance) และมีอัตราการกลายพันธุ์สม่ำเสมอ\n• ใช้จำแนกชนิดพืช สร้าง DNA barcode และวิเคราะห์สายสัมพันธ์ทางวิวัฒนาการ (Phylogenetics) ได้แม่นยำมากค่ะ\n\nที่ The AC Lab ก็ใช้การศึกษาจีโนมคลอโรพลาสต์เป็นงานวิจัยหลักในการระบุเอกลักษณ์พืชสมุนไพรและพืชพื้นถิ่นค่ะ!',
+      en: 'A chloroplast genome (plastome) is the circular DNA located inside plant chloroplasts (typically ~120–160 kb with LSC, SSC, and two inverted repeat regions).\n\nBecause it is conserved, usually maternally inherited, and rich in informative loci, researchers use it widely for plant species identification, DNA barcoding, and evolutionary phylogenetics — a core research area at The AC Lab!',
+      paperTopic: 'genomics',
+    },
+    {
+      re: /dna\s*barcod|ดีเอ็นเอ\s*บาร์โค้ด|บาร์โค้ดดีเอ็นเอ/i,
+      th: 'DNA Barcoding (ดีเอ็นเอบาร์โค้ด) คือการใช้ลำดับเบส DNA ช่วงสั้นๆ ที่มีเอกลักษณ์เฉพาะชนิด (เช่น ยีน rbcL, matK, trnH-psbA หรือ ITS ในพืช) เพื่อใช้จำแนกชนิดสิ่งมีชีวิตให้แม่นยำเหมือนการสแกนบาร์โค้ดสินค้าเลยค่ะ\n\nมีประโยชน์มากในงานอนุกรมวิธาน ตรวจสอบพืชสมุนไพรปลอมปน และนิติวิทยาศาสตร์พืช ซึ่งเป็นความเชี่ยวชาญเด่นของ The AC Lab ค่ะ!',
+      en: 'DNA barcoding uses short, standardized genetic markers (such as rbcL, matK, trnH-psbA, or ITS in plants) to rapidly and accurately identify species — widely used in taxonomy, herbal authentication, and botanical forensics at The AC Lab.',
+      paperTopic: 'genomics',
+    },
+    {
+      re: /phytochem|พฤกษเคมี/i,
+      th: 'พฤกษเคมี (Phytochemistry) คือศาสตร์ที่ศึกษาสารเคมีทุติยภูมิที่พืชสร้างขึ้นตามธรรมชาติ เช่น ฟีนอลิก ฟลาโวนอยด์ แอลคาลอยด์ เทอร์พีนอยด์ หรือสารสำคัญอย่าง Resveratrol และ Barlerin ค่ะ\n\nนักวิจัยจะสกัดและวิเคราะห์โครงสร้างด้วยเทคนิคอย่าง GC-MS, LC-MS, HPLC และ NMR เพื่อนำไปต่อยอดทดสอบฤทธิ์ทางชีวภาพ เช่น ต้านอนุมูลอิสระ ต้านมะเร็ง หรือเสริมภูมิคุ้มกันค่ะ!',
+      en: 'Phytochemistry studies bioactive natural compounds produced by plants (e.g., phenolics, flavonoids, resveratrol, barlerin) using analytical methods like GC-MS, LC-MS, HPLC, and NMR to discover therapeutic and cosmeceutical candidates.',
+      paperTopic: 'phytochemistry',
+    },
+    {
+      re: /qrt-?pcr|rt-?pcr|pcr/i,
+      th: 'qRT-PCR (Quantitative Reverse Transcription PCR) คือเทคนิคที่ใช้ตรวจวัด "ระดับการแสดงออกของยีน" (Gene Expression) อย่างแม่นยำ โดยแปลง mRNA เป็น cDNA แล้วเพิ่มปริมาณพร้อมวัดสัญญาณฟลูออเรสเซนต์แบบเรียลไทม์ค่ะ\n\nใน The AC Lab ใช้ qRT-PCR ศึกษาการตอบสนองของยีนเป้าหมาย เช่น ยีน CYP450 ในเซลล์มะเร็ง หรือยีนสร้างคอลลาเจน Type II หลังได้รับสารสกัดจากพืชค่ะ!',
+      en: 'qRT-PCR (Quantitative Reverse Transcription PCR) measures real-time gene expression levels by converting mRNA into cDNA and quantifying amplification via fluorescence — used at The AC Lab to track genes such as CYP450 and type II collagen synthesis.',
+      paperTopic: 'cell-biology',
+    },
+  ];
+
+  async function tryGeneralScienceAnswer(query, rLang) {
+    const isQuestion = /คืออะไร|คือไร|หมายถึง|อธิบาย|คือหยัง|what\s+is|what\s+are|explain|define/i.test(query);
+    if (!isQuestion) return null;
+
+    // 1. Check rich built-in lab science concepts first
+    for (const c of SCIENCE_CONCEPTS) {
+      if (c.re.test(query)) {
+        const related = state.papers.find(p => (p.topics || []).includes(c.paperTopic));
+        return {
+          answer: rLang === 'th' ? c.th : c.en,
+          papers: related ? [{ ...related, sourceTag: 'lab' }] : [],
+          authorStats: [],
+          webSources: [],
+          followUpQuestions: rLang === 'th'
+            ? ['ขอเปเปอร์ด้านนี้ของแล็บ 1 เรื่องพร้อม DOI', 'ข้อมูลเพิ่มเติมและงานวิจัยทั่วโลกของ ศ. ดร. อรุณรัตน์']
+            : ['Show 1 related paper from the lab with DOI', 'Worldwide publications of Prof. Arunrat Chaveerach'],
+          source: 'live',
+        };
+      }
+    }
+
+    // 2. Live Wikipedia Summary lookup (free, CORS-enabled, handles arbitrary general knowledge!)
+    if (['http:', 'https:'].includes(location.protocol)) {
+      const term = query
+        .replace(/คืออะไร|คือไร|หมายถึงอะไร|ช่วยอธิบาย|อธิบาย|what\s+is|what\s+are|explain|define|\?/gi, '')
+        .trim();
+      if (term.length >= 2) {
+        const wikis = /[\u0E00-\u0E7F]/.test(term) ? ['th', 'en'] : ['en', 'th'];
+        for (const wlang of wikis) {
+          try {
+            const sUrl = `https://${wlang}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(term)}&limit=1&namespace=0&format=json&origin=*`;
+            const sRes = await fetch(sUrl, { signal: AbortSignal.timeout(5000) });
+            if (!sRes.ok) continue;
+            const sData = await sRes.json();
+            const title = sData?.[1]?.[0];
+            if (!title) continue;
+            const sumUrl = `https://${wlang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+            const sumRes = await fetch(sumUrl, { signal: AbortSignal.timeout(5000) });
+            if (!sumRes.ok) continue;
+            const sum = await sumRes.json();
+            if (sum?.extract) {
+              return {
+                answer: (rLang === 'th'
+                  ? `สรุปเรื่อง "${sum.title}" ค่ะ:\n\n${sum.extract}\n\nถ้าอยากให้น้อง Genome ค้นหางานวิจัยของทีม The AC Lab ที่เกี่ยวข้องกับหัวข้อนี้เพิ่มเติม บอกได้เลยนะคะ!`
+                  : `Here is a summary of "${sum.title}":\n\n${sum.extract}\n\nLet me know if you'd like me to find related AC Lab papers with DOIs!`),
+                papers: [],
+                authorStats: [],
+                webSources: sum.content_urls?.desktop?.page
+                  ? [{ title: `Wikipedia · ${sum.title}`, url: sum.content_urls.desktop.page }]
+                  : [],
+                followUpQuestions: rLang === 'th'
+                  ? [`หางานวิจัยของแล็บเรื่อง ${term} 1 เรื่อง`, 'ข้อมูลเพิ่มเติมของ ศ. ดร. อรุณรัตน์']
+                  : [`Find 1 lab paper about ${term}`, 'More info about Prof. Arunrat Chaveerach'],
+                source: 'live',
+              };
+            }
+          } catch (_) {}
+        }
+      }
+    }
+    return null;
+  }
+
   // Search local catalog + LIVE OpenAlex/Crossref using lab members' names
   async function liveLabResearchSearch(query, rLang) {
     const L = COPY[rLang] || COPY.th;
@@ -524,14 +691,25 @@
     const verifyTargets = mentioned.length ? mentioned : state.members;
 
     let liveHits = [];
+    const authorStats = [];
+    const sortMostCited = /อ้างอิงมาก|cited|top|ดัง|เด่น/i.test(query);
+
     if (['http:', 'https:'].includes(location.protocol)) {
-      const tasks = queryTargets.map(m =>
-        searchOpenAlex(m.en, topic, verifyTargets, mentioned.length ? 10 : 6)
-          .catch(() => searchCrossref(m.en, topic, verifyTargets, 6).catch(() => []))
-      );
+      const profiles = await Promise.all(queryTargets.map(m => fetchOpenAlexAuthorProfile(m.en)));
+      const tasks = queryTargets.map(async (m, idx) => {
+        const prof = profiles[idx];
+        if (prof) {
+          authorStats.push(prof);
+          try {
+            const byId = await searchOpenAlexByAuthorId(prof.openAlexId, topic, sortMostCited, mentioned.length === 1 ? 12 : 6);
+            if (byId.length) return byId;
+          } catch (_) {}
+        }
+        return searchOpenAlex(m.en, topic, verifyTargets, mentioned.length ? 10 : 6)
+          .catch(() => searchCrossref(m.en, topic, verifyTargets, 6).catch(() => []));
+      });
       const settled = await Promise.all(tasks);
       liveHits = settled.flat();
-      // If OpenAlex returned nothing for a specific member, try Crossref directly
       if (!liveHits.length && queryTargets.length) {
         const cr = await Promise.all(
           queryTargets.slice(0, 2).map(m => searchCrossref(m.en, topic, verifyTargets, 8).catch(() => []))
@@ -544,9 +722,12 @@
       liveHits = liveHits.filter(p => Number(p.year) === filterYear);
     }
 
+    const limitCount = extractRequestedCount(query);
     const merged = mergePapers(localHits, liveHits)
-      .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || (b.citedBy || 0) - (a.citedBy || 0))
-      .slice(0, 8);
+      .sort((a, b) => sortMostCited
+        ? ((b.citedBy || 0) - (a.citedBy || 0) || (Number(b.year) || 0) - (Number(a.year) || 0))
+        : ((Number(b.year) || 0) - (Number(a.year) || 0) || (b.citedBy || 0) - (a.citedBy || 0)))
+      .slice(0, limitCount);
 
     const whoNames = mentioned.length
       ? mentioned.map(m => (rLang === 'th' && m.th ? m.th : m.en)).join(', ')
@@ -555,16 +736,24 @@
     if (merged.length) {
       const liveCount = merged.filter(p => p.sourceTag !== 'lab').length;
       const doiCount = merged.filter(p => cleanDOI(p.doi)).length;
+      const topProf = authorStats[0];
+      const statsLine = topProf && mentioned.length === 1
+        ? (rLang === 'th'
+          ? `\nข้อมูลระดับนานาชาติของ ${topProf.name}: ตีพิมพ์ทั่วโลก ${topProf.worksCount} เรื่อง · อ้างอิง ${topProf.citedByCount} ครั้ง · h-index ${topProf.hIndex}`
+          : `\nGlobal profile for ${topProf.name}: ${topProf.worksCount} worldwide works · ${topProf.citedByCount} citations · h-index ${topProf.hIndex}`)
+        : '';
       const answer = rLang === 'th'
-        ? `น้อง Genome ดึงชื่อ ${whoNames} ไปค้นหางานวิจัย${topic ? ` (คำค้น: "${topic}")` : ''} พบทั้งหมด ${merged.length} เรื่อง (มี DOI ยืนยัน ${doiCount} เรื่อง${liveCount ? ` · ดึงสดจากฐานข้อมูลวิชาการ ${liveCount} เรื่อง` : ''}) ค่ะ:`
-        : `I searched publications for ${whoNames}${topic ? ` (topic: "${topic}")` : ''} and found ${merged.length} real papers (${doiCount} with verified DOIs${liveCount ? `, including ${liveCount} live from OpenAlex/Crossref` : ''}):`;
+        ? `น้อง Genome ดึงชื่อ ${whoNames} ไปค้นหางานวิจัยทั่วโลก${topic ? ` (คำค้น: "${topic}")` : ''} พบที่คัดมาให้ ${merged.length} เรื่อง (มี DOI ยืนยัน ${doiCount} เรื่อง${liveCount ? ` · ดึงสดจาก OpenAlex/Crossref ${liveCount} เรื่อง` : ''}) ค่ะ:${statsLine}`
+        : `I searched worldwide publications for ${whoNames}${topic ? ` (topic: "${topic}")` : ''} and found ${merged.length} papers (${doiCount} with verified DOIs${liveCount ? `, ${liveCount} live from OpenAlex/Crossref` : ''}):${statsLine}`;
 
       return {
         answer,
         papers: merged,
+        authorStats: authorStats.slice(0, 2),
+        webSources: [],
         followUpQuestions: rLang === 'th'
-          ? ['หางานวิจัยของ รศ. ดร. ธวัดชัย พร้อม DOI', 'หางานวิจัยของ ผศ. ดร. รุ่งลาวัลย์ พร้อม DOI', 'งานวิจัยเรื่อง DNA barcode ของแล็บ']
-          : ['Papers by Tawatchai Tanee with DOIs', 'Papers by Runglawan Sudmoon with DOIs', 'Lab papers on DNA barcode'],
+          ? ['เปเปอร์ของ ศ. ดร. อรุณรัตน์ ที่ถูกอ้างอิงมากที่สุด', 'ข้อมูลเพิ่มเติมและประวัติของ ศ. ดร. อรุณรัตน์', 'งานวิจัยเรื่อง DNA barcode ของแล็บ']
+          : ['Most cited papers by Prof. Arunrat Chaveerach', 'More external info about Prof. Arunrat Chaveerach', 'Lab papers on DNA barcode'],
         source: liveCount ? 'live' : 'local',
       };
     }
@@ -641,6 +830,10 @@
       };
     }
 
+    // 1.5 General knowledge / science definition questions ("chloroplast genome คือไร" etc.)
+    const scienceAns = await tryGeneralScienceAnswer(query, rLang);
+    if (scienceAns) return scienceAns;
+
     // 2. Otherwise -> LIVE search using all lab members' names + DOI extraction!
     return await liveLabResearchSearch(query, rLang);
   }
@@ -697,6 +890,8 @@
         return {
           answer: data.answer,
           papers: mergePapers(matchedLocal, externalPapers),
+          authorStats: Array.isArray(data.authorStats) ? data.authorStats : [],
+          webSources: Array.isArray(data.webSources) ? data.webSources : [],
           followUpQuestions: Array.isArray(data.followUpQuestions) ? data.followUpQuestions.slice(0, 3) : [],
           source: 'gemini',
         };
@@ -823,12 +1018,41 @@
       bubble.append(document.createTextNode(text));
     }
 
+    if (Array.isArray(extra.authorStats) && extra.authorStats.length) {
+      const sList = el('div', 'ng-author-stats-list');
+      for (const st of extra.authorStats) {
+        const card = el('div', 'ng-author-card');
+        const head = el('div', 'ng-author-head');
+        head.append(el('span', 'ng-author-name', st.name), el('span', 'ng-author-badge', 'OpenAlex Global'));
+        const metrics = el('div', 'ng-author-metrics');
+        const worksLbl = state.lang === 'th' ? 'งานวิจัยทั่วโลก' : 'Global works';
+        const citesLbl = state.lang === 'th' ? 'อ้างอิงรวม' : 'Citations';
+        metrics.innerHTML = `<span>${worksLbl}: <strong>${st.worksCount}</strong></span><span>${citesLbl}: <strong>${st.citedByCount}</strong></span><span>h-index: <strong>${st.hIndex}</strong></span>`;
+        card.append(head, metrics);
+        sList.append(card);
+      }
+      bubble.append(sList);
+    }
+
     if (Array.isArray(extra.papers) && extra.papers.length) {
       const list = el('div', 'ng-paper-list');
       for (const paper of extra.papers) {
         list.append(buildPaperCard(paper));
       }
       if (list.children.length) bubble.append(list);
+    }
+
+    if (Array.isArray(extra.webSources) && extra.webSources.length) {
+      const wWrap = el('div', 'ng-web-sources');
+      for (const src of extra.webSources) {
+        if (!src?.url) continue;
+        const a = el('a', 'ng-source-chip', (src.title || src.url) + ' ↗');
+        a.href = src.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        wWrap.append(a);
+      }
+      if (wWrap.children.length) bubble.append(wWrap);
     }
 
     if (Array.isArray(extra.followUpQuestions) && extra.followUpQuestions.length) {
@@ -877,6 +1101,8 @@
     typingRow.remove();
     appendMessage('bot', reply.answer, {
       papers: reply.papers,
+      authorStats: reply.authorStats,
+      webSources: reply.webSources,
       followUpQuestions: reply.followUpQuestions,
     });
     state.history.push({ role: 'model', text: reply.answer });
