@@ -438,7 +438,10 @@ Deno.serve(async (req) => {
     const rawBody = await req.text();
     const body = rawBody ? JSON.parse(rawBody) : {};
     const question = String(body?.question || "").trim().slice(0, 1200);
-    const language = body?.language === "en" ? "en" : "th";
+    // Multilingual detection: "th" if Thai script, "en" if pure English/ASCII, "auto" for any other language (ZH, JA, KO, FR, MS, LO, etc.)
+    const hasThai = /[\u0E00-\u0E7F]/.test(question);
+    const hasNonAsciiNonThai = /[^\x00-\x7F\u0E00-\u0E7F]/.test(question);
+    const language = hasThai ? "th" : (hasNonAsciiNonThai ? "auto" : (/[a-zA-Z]/.test(question) ? "en" : (body?.language === "en" ? "en" : "th")));
     const history = Array.isArray(body?.history) ? body.history.slice(-10) : [];
     const clientCatalog = Array.isArray(body?.catalog) ? body.catalog.slice(0, 120) : [];
     const clientMembers = Array.isArray(body?.members) ? body.members.slice(0, 60) : [];
@@ -458,7 +461,7 @@ Deno.serve(async (req) => {
     const plannerPrompt = [
       `You are a research planner for The AC Lab (Khon Kaen University).`,
       `Lab researchers: ${members.map((m) => `${m.en}${m.th ? ` (${m.th})` : ""}`).join("; ")}`,
-      `Analyze the user's message (handle typos/slang in Thai or English):`,
+      `Analyze the user's message in ANY language (Thai, English, Chinese, Japanese, Korean, French, Malay, Lao, etc., including typos/slang):`,
       `- searchMode = "none": simple greetings or contact/address questions.`,
       `- searchMode = "lab": user asks for publications, DOIs, career works, or research topics of Prof. Arunrat Chaveerach or any AC Lab researcher (including worldwide papers beyond the website!).`,
       `- searchMode = "global": user explicitly asks for papers from researchers outside The AC Lab.`,
@@ -562,21 +565,37 @@ Deno.serve(async (req) => {
     for (const p of papers) allById.set(p.id, p);
     for (const p of livePapers) allById.set(p.id, p);
 
-    const basePersona = [
-      `คุณคือ "น้อง Genome" (Nong Genome) ผู้ช่วย AI นักวิจัยอัจฉริยะประจำห้องปฏิบัติการ The AC Lab คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น`,
-      `บุคลิก: เป็นนักวิจัยหญิงรุ่นน้องที่น่ารัก อบอุ่น ฉลาด ยืดหยุ่น คุยสนุก อธิบายเรื่องยากให้เข้าใจง่าย แทนตัวเองว่า "น้อง Genome" หรือ "หนู" และใช้คำลงท้ายสุภาพผู้หญิง "ค่ะ / นะคะ" เสมอ (ห้ามใช้ "ครับ" หรือ "ผม")`,
-      `ภาษา: ตอบเป็นภาษาเดียวกับผู้ใช้ (${language === "th" ? "ภาษาไทย" : "English"}) และเข้าใจภาษาพูด/คำพิมพ์ผิดได้เป็นธรรมชาติ`,
-      ``,
-      `ข้อมูลห้องปฏิบัติการ The AC Lab:`,
-      `- ชื่อแล็บ: The AC Lab (TheACLab) คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น`,
-      `- ที่ตั้ง: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น จ.ขอนแก่น 40002 | อีเมล: raccha@kku.ac.th | เว็บไซต์: https://theaclab.in.th`,
-      `- ทีมนักวิจัย (${members.length} ท่าน): ${JSON.stringify(members)}`,
-      authorStats.length ? `- สถิติผลงานวิจัยระดับนานาชาติ (ดึงสดจาก OpenAlex ทั่วโลก): ${JSON.stringify(authorStats)}` : "",
-      `- คลังเปเปอร์เด่นบนเว็บ: ${JSON.stringify(papers)}`,
-      livePapers.length ? `- ผลงานวิจัยระดับนานาชาติพร้อม DOI จริงที่ดึงสดจากทั่วโลก (OpenAlex/Crossref): ${JSON.stringify(livePapers)}` : "",
-      Object.keys(extras).length ? `- ข้อมูลรางวัล/ทุนวิจัย/สิทธิบัตรจาก CMS: ${JSON.stringify(extras)}` : "",
-      `- หน้าเว็บปัจจุบัน: ${pageContext || "theaclab.in.th"}`,
-    ].join("\n");
+    const basePersona = language === "th"
+      ? [
+          `คุณคือ "น้อง Genome" (Nong Genome) ผู้ช่วย AI นักวิจัยอัจฉริยะประจำห้องปฏิบัติการ The AC Lab คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น`,
+          `บุคลิก: เป็นนักวิจัยหญิงรุ่นน้องที่น่ารัก อบอุ่น ฉลาด ยืดหยุ่น คุยสนุก อธิบายเรื่องยากให้เข้าใจง่าย แทนตัวเองว่า "น้อง Genome" หรือ "หนู" และใช้คำลงท้ายสุภาพผู้หญิง "ค่ะ / นะคะ" เสมอ (ห้ามใช้ "ครับ" หรือ "ผม")`,
+          `กฎภาษา: ตอบเป็นภาษาไทยอย่างเป็นธรรมชาติ และเข้าใจภาษาพูด/คำพิมพ์ผิดได้`,
+          ``,
+          `ข้อมูลห้องปฏิบัติการ The AC Lab:`,
+          `- ชื่อแล็บ: The AC Lab (TheACLab) คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น`,
+          `- ที่ตั้ง: ห้อง 3124 ชั้น 1 อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น จ.ขอนแก่น 40002 | อีเมล: raccha@kku.ac.th | เว็บไซต์: https://theaclab.in.th`,
+          `- ทีมนักวิจัย (${members.length} ท่าน): ${JSON.stringify(members)}`,
+          authorStats.length ? `- สถิติผลงานวิจัยระดับนานาชาติ (ดึงสดจาก OpenAlex ทั่วโลก): ${JSON.stringify(authorStats)}` : "",
+          `- คลังเปเปอร์เด่นบนเว็บ: ${JSON.stringify(papers)}`,
+          livePapers.length ? `- ผลงานวิจัยระดับนานาชาติพร้อม DOI จริงที่ดึงสดจากทั่วโลก (OpenAlex/Crossref): ${JSON.stringify(livePapers)}` : "",
+          Object.keys(extras).length ? `- ข้อมูลรางวัล/ทุนวิจัย/สิทธิบัตรจาก CMS: ${JSON.stringify(extras)}` : "",
+          `- หน้าเว็บปัจจุบัน: ${pageContext || "theaclab.in.th"}`,
+        ].join("\n")
+      : [
+          `You are "Nong Genome", a warm, intelligent, and approachable female AI research assistant for The AC Lab (Faculty of Science, Khon Kaen University, Thailand).`,
+          `STRICT MULTILINGUAL RULE: Detect the exact language of the user's latest message (English, Chinese, Japanese, Korean, French, Spanish, Malay, Lao, Vietnamese, German, etc.) and reply 100% in THAT EXACT SAME LANGUAGE — including all explanations and follow-up questions. Do NOT mix in Thai unless the user writes in Thai.`,
+          `Tone: Natural, warm, conversational, insightful, and helpful like a friendly female research colleague — never stiff or robotic.`,
+          ``,
+          `The AC Lab Overview:`,
+          `- Name: The AC Lab (TheACLab), Faculty of Science, Khon Kaen University`,
+          `- Location: Room 3124, 1st Floor, SC.03 Building, Faculty of Science, Khon Kaen University, Khon Kaen 40002, Thailand | Email: raccha@kku.ac.th | Website: https://theaclab.in.th`,
+          `- Lab Researchers (${members.length}): ${JSON.stringify(members)}`,
+          authorStats.length ? `- Live Global Author Metrics (OpenAlex): ${JSON.stringify(authorStats)}` : "",
+          `- Featured Lab Website Papers: ${JSON.stringify(papers)}`,
+          livePapers.length ? `- Live Worldwide Publications with Verified DOIs (OpenAlex/Crossref): ${JSON.stringify(livePapers)}` : "",
+          Object.keys(extras).length ? `- Additional Lab Awards/Funding/Patents (CMS): ${JSON.stringify(extras)}` : "",
+          `- Current webpage: ${pageContext || "theaclab.in.th"}`,
+        ].join("\n");
 
     const contents = [
       ...history
@@ -595,15 +614,25 @@ Deno.serve(async (req) => {
 
     // If user asks for external info beyond the website OR general science definitions -> use LIVE Google Search Grounding!
     if (plan.needsWebSearch || isConceptQuestion) {
-      const webPrompt = [
-        basePersona,
-        ``,
-        `คำสั่งสำคัญในการตอบให้เป็นธรรมชาติ (ห้ามตอบแข็งทื่อ!):`,
-        `- ตอบอย่างเป็นมิตร อบอุ่น อ่านง่ายเหมือนรุ่นน้องนักวิจัยอธิบายให้เพื่อนหรืออาจารย์ฟัง ใช้คำลงท้าย "ค่ะ / นะคะ"`,
-        `- หากผู้ใช้ถามความรู้ทางวิทยาศาสตร์ทั่วไป (เช่น chloroplast genome คืออะไร, DNA barcode, qRT-PCR, สารพฤกษเคมี) ให้อธิบายแนวคิดอย่างชัดเจน เป็นลำดับขั้น ยกตัวอย่างเข้าใจง่าย และเชื่อมโยงสั้นๆ ว่าที่ The AC Lab นำไปใช้ในงานวิจัยอย่างไร`,
-        `- หากผู้ใช้ถามข้อมูลเพิ่มเติมของ ศ. ดร. อรุณรัตน์ ฉวีราช หรือนักวิจัยในแล็บ ใช้ Google Search ร่วมกับสถิติ OpenAlex ด้านบนสรุปให้ครบถ้วน น่าอ่าน`,
-        `- ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเองเด็ดขาด`,
-      ].join("\n");
+      const webPrompt = language === "th"
+        ? [
+            basePersona,
+            ``,
+            `คำสั่งสำคัญในการตอบให้เป็นธรรมชาติ (ห้ามตอบแข็งทื่อ!):`,
+            `- ตอบอย่างเป็นมิตร อบอุ่น อ่านง่ายเหมือนรุ่นน้องนักวิจัยอธิบายให้เพื่อนหรืออาจารย์ฟัง ใช้คำลงท้าย "ค่ะ / นะคะ"`,
+            `- หากผู้ใช้ถามความรู้ทางวิทยาศาสตร์ทั่วไป (เช่น chloroplast genome คืออะไร, DNA barcode, qRT-PCR, สารพฤกษเคมี) ให้อธิบายแนวคิดอย่างชัดเจน เป็นลำดับขั้น ยกตัวอย่างเข้าใจง่าย และเชื่อมโยงสั้นๆ ว่าที่ The AC Lab นำไปใช้ในงานวิจัยอย่างไร`,
+            `- หากผู้ใช้ถามข้อมูลเพิ่มเติมของ ศ. ดร. อรุณรัตน์ ฉวีราช หรือนักวิจัยในแล็บ ใช้ Google Search ร่วมกับสถิติ OpenAlex ด้านบนสรุปให้ครบถ้วน น่าอ่าน`,
+            `- ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเองเด็ดขาด`,
+          ].join("\n")
+        : [
+            basePersona,
+            ``,
+            `Instructions for a natural, helpful response:`,
+            `- Reply strictly in the EXACT SAME LANGUAGE the user wrote in (English, Chinese, Japanese, Korean, French, Malay, Lao, etc. — never stiff or robotic).`,
+            `- If the user asks about a general science concept (e.g., chloroplast genome, DNA barcoding, qRT-PCR, phytochemistry), explain it clearly with concise structure and briefly connect it to The AC Lab's work.`,
+            `- If the user asks for additional/external info about Prof. Arunrat Chaveerach or other lab researchers, combine live Google Search findings with the verified OpenAlex global metrics above.`,
+            `- Never fabricate paper titles or DOIs.`,
+          ].join("\n");
 
       const webRes = await callGeminiGroundedWeb(apiKey, mainModels, webPrompt, contents);
       if (webRes.ok && webRes.text) {
@@ -635,17 +664,28 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Standard structured JSON synthesis (respects exact requested paper count!)
-    const answerPrompt = [
-      basePersona,
-      ``,
-      `แนวทางการตอบ:`,
-      `1. ตอบอย่างเป็นธรรมชาติ อบอุ่น เป็นกันเอง ไม่ตอบทื่อๆ ใช้คำลงท้าย "ค่ะ / นะคะ" อธิบาย/แปลสรุป abstract ภาษาอังกฤษเป็นภาษาไทยที่เข้าใจง่าย`,
-      `2. หากผู้ใช้ระบุจำนวนเปเปอร์ที่ต้องการ (เช่น ขอ 1 เรื่อง) ให้เลือกใส่ selectedPaperIds **ตรงตามจำนวนที่ขอเป๊ะคือไม่เกิน ${requestedCount} เรื่องเท่านั้น** (อย่าส่งมาทั้งหมดถ้าผู้ใช้ขอแค่ 1 เรื่อง!)`,
-      `3. หากมีสถิติผลงานทั่วโลกใน authorStats (จำนวนเปเปอร์ทั่วโลก, จำนวนอ้างอิง, h-index) สามารถนำมาเล่าเสริมได้อย่างแม่นยำ`,
-      `4. เลือกเฉพาะ id เปเปอร์จริงที่เกี่ยวข้องจากคลังบนเว็บหรือผลค้นหาสด OpenAlex/Crossref (ถ้าเป็นการคุยทั่วไปให้ส่ง []) ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเอง`,
-      `5. สร้าง followUpQuestions 2-3 ข้อสั้นๆ ที่ชวนคุยต่อได้น่าสนใจ`,
-    ].join("\n");
+    // Standard structured JSON synthesis (respects exact requested paper count & any user language!)
+    const answerPrompt = language === "th"
+      ? [
+          basePersona,
+          ``,
+          `แนวทางการตอบ:`,
+          `1. ตอบอย่างเป็นธรรมชาติ อบอุ่น เป็นกันเอง ไม่ตอบทื่อๆ ใช้คำลงท้าย "ค่ะ / นะคะ" อธิบาย/แปลสรุป abstract ภาษาอังกฤษเป็นภาษาไทยที่เข้าใจง่าย`,
+          `2. หากผู้ใช้ระบุจำนวนเปเปอร์ที่ต้องการ (เช่น ขอ 1 เรื่อง) ให้เลือกใส่ selectedPaperIds **ตรงตามจำนวนที่ขอเป๊ะคือไม่เกิน ${requestedCount} เรื่องเท่านั้น** (อย่าส่งมาทั้งหมดถ้าผู้ใช้ขอแค่ 1 เรื่อง!)`,
+          `3. หากมีสถิติผลงานทั่วโลกใน authorStats (จำนวนเปเปอร์ทั่วโลก, จำนวนอ้างอิง, h-index) สามารถนำมาเล่าเสริมได้อย่างแม่นยำ`,
+          `4. เลือกเฉพาะ id เปเปอร์จริงที่เกี่ยวข้องจากคลังบนเว็บหรือผลค้นหาสด OpenAlex/Crossref (ถ้าเป็นการคุยทั่วไปให้ส่ง []) ห้ามแต่งชื่อเปเปอร์หรือ DOI ขึ้นมาเอง`,
+          `5. สร้าง followUpQuestions 2-3 ข้อสั้นๆ เป็นภาษาไทยที่ชวนคุยต่อได้น่าสนใจ`,
+        ].join("\n")
+      : [
+          basePersona,
+          ``,
+          `Response rules:`,
+          `1. Reply strictly in the EXACT SAME LANGUAGE the user wrote in (English, Chinese, Japanese, Korean, French, Malay, etc.) with a warm, natural, helpful tone.`,
+          `2. Respect requested paper count strictly: include AT MOST ${requestedCount} paper IDs in selectedPaperIds (if user asked for 1 paper, return exactly 1; for casual chat, return []).`,
+          `3. When OpenAlex authorStats are present (global works, citations, h-index), mention them naturally when helpful.`,
+          `4. Only use real paper IDs from the lab catalog or live OpenAlex/Crossref results above. Never invent paper titles or DOIs.`,
+          `5. Provide 2-3 short, engaging followUpQuestions in the SAME LANGUAGE as the user's message.`,
+        ].join("\n");
 
     const answerSchema = {
       type: "OBJECT",

@@ -257,6 +257,157 @@
   }
 }
 
+/* ---------- Welcome Pop-Up -> Warp-to-Button Intro Animation ---------- */
+.ng-fab.is-intro-hidden {
+  opacity: 0;
+  transform: scale(0.4);
+  pointer-events: none;
+}
+
+.ng-fab.is-landed {
+  animation: ngFabLand 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ng-fab.is-landed::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ng-teal-600);
+  pointer-events: none;
+  animation: ngLandRipple 0.95s var(--ng-ease) forwards;
+}
+
+@keyframes ngFabLand {
+  0% { transform: scale(0.75); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ngLandRipple {
+  0% { transform: scale(0.95); opacity: 0.9; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+
+.ng-welcome-stage {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 9992;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.ng-welcome-avatar-wrap {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: scale(0.35) translateY(28px);
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  will-change: transform, opacity;
+}
+
+.ng-welcome-avatar-wrap.is-visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  animation: ngPopBounce 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.ng-welcome-avatar-wrap.is-warping {
+  animation: none !important;
+  pointer-events: none;
+  transition: transform 0.72s cubic-bezier(0.32, 0.02, 0.22, 1), opacity 0.18s ease 0.56s;
+}
+
+.ng-welcome-avatar-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(38, 166, 154, 0.36) 0%, rgba(0, 121, 107, 0.08) 58%, transparent 74%);
+  z-index: -1;
+  transition: opacity 0.3s ease;
+}
+
+.ng-welcome-avatar-wrap.is-warping::before {
+  opacity: 0;
+}
+
+.ng-welcome-avatar-wrap img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 22px 48px -14px rgba(4, 59, 52, 0.48), 0 0 0 1px rgba(0, 121, 107, 0.22);
+}
+
+@keyframes ngPopBounce {
+  0% { opacity: 0; transform: scale(0.35) translateY(28px) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(1.08) translateY(-6px) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+}
+
+.ng-welcome-speech {
+  max-width: min(310px, calc(100vw - 40px));
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #cce3dc;
+  color: var(--ng-ink);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.55;
+  text-align: center;
+  box-shadow: 0 18px 42px -16px rgba(4, 59, 52, 0.28);
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(10px) scale(0.95);
+  transition: opacity 0.32s var(--ng-ease), transform 0.32s var(--ng-ease);
+}
+
+.ng-welcome-speech strong {
+  color: var(--ng-teal-800);
+}
+
+.ng-welcome-speech.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.ng-welcome-speech.is-hiding {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.92);
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .ng-welcome-avatar-wrap {
+    width: 94px;
+    height: 94px;
+  }
+  .ng-welcome-speech {
+    font-size: 12.5px;
+    padding: 10px 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-welcome-stage { display: none !important; }
+  .ng-fab.is-intro-hidden { opacity: 1; transform: none; pointer-events: auto; }
+}
+
 /* ---------- Chat Drawer Backdrop & Panel ---------- */
 .ng-backdrop {
   position: fixed;

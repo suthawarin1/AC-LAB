@@ -233,7 +233,7 @@
 
   function detectReplyLang(query) {
     if (/[\u0E00-\u0E7F]/.test(query)) return 'th';
-    if (/[a-zA-Z]/.test(query)) return 'en';
+    if (/[^\x00-\x7F]/.test(query) || /[a-zA-Z]/.test(query)) return 'en';
     return state.lang;
   }
 
@@ -1292,10 +1292,94 @@
     syncLanguageUI();
   }
 
+  function playWelcomeWarp(force = false) {
+    if (!fab) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const seenKey = 'aclab.ng.greeted.v1';
+    try {
+      if (!force && sessionStorage.getItem(seenKey)) return;
+      sessionStorage.setItem(seenKey, '1');
+    } catch (_) {}
+
+    // Hide corner FAB while Nong Genome pops up to greet center-stage
+    fab.classList.add('is-intro-hidden');
+
+    const stage = el('div', 'ng-welcome-stage');
+    stage.setAttribute('aria-live', 'polite');
+
+    const avatarWrap = el('div', 'ng-welcome-avatar-wrap');
+    avatarWrap.append(makeAvatar('', true));
+
+    const speech = el('div', 'ng-welcome-speech');
+    const isTh = state.lang === 'th';
+    speech.innerHTML = isTh
+      ? 'สวัสดีค่ะ! <strong>น้อง Genome</strong> อยู่ตรงนี้นะคะ<br>ถามหางานวิจัยหรือคุยกับหนูได้ตลอดเลย'
+      : 'Hi! <strong>Nong Genome</strong> is right here.<br>Ask me about research or papers anytime!';
+
+    let finished = false;
+    let t1, t2, t3;
+
+    const finishImmediately = (openAfter = false) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      stage.remove();
+      fab.classList.remove('is-intro-hidden');
+      if (openAfter) openDrawer();
+    };
+
+    avatarWrap.addEventListener('click', () => finishImmediately(true));
+    speech.addEventListener('click', () => finishImmediately(true));
+
+    stage.append(avatarWrap, speech);
+    document.body.append(stage);
+
+    // Phase 1: Pop in to greet
+    requestAnimationFrame(() => {
+      avatarWrap.classList.add('is-visible');
+      t1 = setTimeout(() => speech.classList.add('is-visible'), 220);
+    });
+
+    // Phase 2: Fade speech & warp avatar smoothly down into the bottom-right FAB
+    t2 = setTimeout(() => {
+      if (finished || state.open) { finishImmediately(false); return; }
+      speech.classList.remove('is-visible');
+      speech.classList.add('is-hiding');
+
+      // Measure exact center-to-FAB trajectory
+      const aRect = avatarWrap.getBoundingClientRect();
+      const fRect = fab.getBoundingClientRect();
+      const dx = (fRect.left + fRect.width / 2) - (aRect.left + aRect.width / 2);
+      const dy = (fRect.top + fRect.height / 2) - (aRect.top + aRect.height / 2);
+      const scale = fRect.width / aRect.width;
+
+      avatarWrap.classList.add('is-warping');
+      requestAnimationFrame(() => {
+        avatarWrap.style.transform = `translate(${dx}px, ${dy}px) scale(${scale.toFixed(3)})`;
+        avatarWrap.style.opacity = '0.2';
+      });
+
+      // Phase 3: Land inside the circular FAB with elastic bounce + teal ripple ring
+      t3 = setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        stage.remove();
+        fab.classList.remove('is-intro-hidden');
+        fab.classList.remove('is-landed');
+        void fab.offsetWidth;
+        fab.classList.add('is-landed');
+        setTimeout(() => fab.classList.remove('is-landed'), 1100);
+      }, 640);
+    }, 2700);
+  }
+
   function init() {
     readDataFromPage();
     mountUI();
     refreshFromLiveSources();
+    setTimeout(() => playWelcomeWarp(false), 650);
   }
 
   if (document.readyState === 'loading') {
@@ -1308,6 +1392,7 @@
     open: openDrawer,
     close: closeDrawer,
     ask: submitQuestion,
+    replayIntro: () => playWelcomeWarp(true),
     setLogo(url) {
       cfg.logo = url;
       cfg.logoLarge = url;
