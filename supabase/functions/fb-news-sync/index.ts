@@ -295,6 +295,39 @@ async function mirrorImageToStorage(
   }
 }
 
+// Automatically resolves a Long-Lived User Token into the matching Page ID + Page Access Token
+// via /me/accounts, OR uses the token directly if it is already a Page Access Token!
+async function resolvePageCredentials(
+  configuredPageId: string,
+  rawToken: string,
+): Promise<{ pageId: string; accessToken: string; pageName?: string }> {
+  try {
+    const url = new URL(`https://graph.facebook.com/${GRAPH_VERSION}/me/accounts`);
+    url.searchParams.set("fields", "id,name,access_token");
+    url.searchParams.set("access_token", rawToken);
+    const res = await fetch(url.href, { signal: AbortSignal.timeout(8000) });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      const pages = Array.isArray(data?.data) ? data.data : [];
+      if (pages.length) {
+        const matched =
+          pages.find((p: { id?: string }) => String(p?.id) === String(configuredPageId)) ||
+          pages.find((p: { name?: string }) => /ac\s*lab|arunrat/i.test(String(p?.name || ""))) ||
+          pages[0];
+        if (matched?.id && matched?.access_token) {
+          return {
+            pageId: String(matched.id),
+            accessToken: String(matched.access_token),
+            pageName: String(matched.name || ""),
+          };
+        }
+      }
+    }
+  } catch { /* fallback to using rawToken directly */ }
+
+  return { pageId: configuredPageId, accessToken: rawToken };
+}
+
 async function fetchFacebookPagePosts(pageId: string, accessToken: string, limit = 12): Promise<RawFBPost[]> {
   const fields = "id,message,story,created_time,permalink_url,full_picture,attachments{media,subattachments{media}}";
   const endpoints = [
@@ -490,6 +523,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const resolved = await resolvePageCredentials(pageId, fbToken);
     const postsToSync: RawFBPost[] = [];
     for (const entry of body.entry as Array<{ changes?: Array<{ field?: string; value?: Record<string, unknown> }> }>) {
       for (const change of entry?.changes || []) {
@@ -514,14 +548,14 @@ Deno.serve(async (req: Request) => {
         }
 
         if (verb === "add" || verb === "edited") {
-          const fullPost = await fetchSingleFacebookPost(postId, fbToken);
+          const fullPost = await fetchSingleFacebookPost(postId, resolved.accessToken);
           if (fullPost) postsToSync.push(fullPost);
         }
       }
     }
 
     const result = postsToSync.length
-      ? await upsertCuratedPosts(supabaseUrl, serviceKey, geminiKey, pageId, postsToSync, true)
+      ? await upsertCuratedPosts(supabaseUrl, serviceKey, geminiKey, resolved.pageId, postsToSync, true)
       : { fetched: 0, processed: 0, skipped: 0 };
 
     return new Response(JSON.stringify({ ok: true, mode: "webhook", ...result }), {
@@ -587,14 +621,16 @@ Deno.serve(async (req: Request) => {
 
   try {
     const limit = Math.min(20, Math.max(3, Number(url.searchParams.get("limit") || body.limit || 12)));
-    const posts = await fetchFacebookPagePosts(pageId, fbToken, limit);
-    const result = await upsertCuratedPosts(supabaseUrl, serviceKey, geminiKey, pageId, posts, force);
+    const resolved = await resolvePageCredentials(pageId, fbToken);
+    const posts = await fetchFacebookPagePosts(resolved.pageId, resolved.accessToken, limit);
+    const result = await upsertCuratedPosts(supabaseUrl, serviceKey, geminiKey, resolved.pageId, posts, force);
 
     return new Response(
       JSON.stringify({
         ok: true,
         configured: true,
-        pageId,
+        pageId: resolved.pageId,
+        pageName: resolved.pageName || undefined,
         ...result,
       }),
       { status: 200, headers: { ...cors, "Content-Type": "application/json" } },

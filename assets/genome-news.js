@@ -33,6 +33,10 @@
       sourceFb: 'Facebook Page',
       emptyTitle: 'แถบข่าวสารอัตโนมัติโดย น้อง Genome พร้อมใช้งานแล้ว',
       emptyDesc: 'เมื่อเชื่อมต่อ Facebook Page Token ใน Supabase เรียบร้อยแล้ว โพสต์ใหม่จากเพจจะถูกคัดกรอง สรุป 2 ภาษา และดึงภาพมาแสดงที่นี่แบบเรียลไทม์อัตโนมัติค่ะ',
+      digestLabel: 'สรุปข่าวล่าสุดโดย น้อง Genome',
+      digestLead: (n, topics) => `สวัสดีค่ะ! น้อง Genome สรุปความเคลื่อนไหวล่าสุดจากเพจ The AC Lab มาให้ ${n} เรื่องเด่น ได้แก่ ${topics} — กดอ่านรายละเอียดหรือถามน้องเพิ่มเติมได้เลยนะคะ`,
+      digestAsk: 'ให้ช่วยสรุปข่าวทั้งหมด',
+      digestAskQuery: 'ช่วยสรุปข่าวและโพสต์ล่าสุดจากเพจ Facebook ของ The AC Lab ทั้งหมดให้ฟังหน่อยครับ',
       moreUpdates: 'คลังเรื่องราวและผลงานจากเว็บไซต์',
       askTemplate: (title) => `ช่วยเล่าเพิ่มเติมเกี่ยวกับข่าว "${title}" จากเพจ Facebook ของแล็บหน่อยครับ`,
     },
@@ -48,6 +52,10 @@
       sourceFb: 'Facebook Page',
       emptyTitle: 'Nong Genome Live Facebook News is ready',
       emptyDesc: 'Once the Facebook Page Token is added to Supabase Secrets, new posts from The AC Lab Facebook Page will be automatically curated, summarized in TH/EN, and displayed here in real time.',
+      digestLabel: 'Latest Digest by Nong Genome',
+      digestLead: (n, topics) => `Hi! Here are the ${n} latest highlights from The AC Lab Facebook Page: ${topics}. Click any card to read more or ask me directly!`,
+      digestAsk: 'Summarize all updates',
+      digestAskQuery: 'Please summarize all the latest news and posts from The AC Lab Facebook page.',
       moreUpdates: 'More stories & milestones from the website',
       askTemplate: (title) => `Tell me more about the lab news "${title}" from The AC Lab Facebook page.`,
     },
@@ -122,12 +130,14 @@
         `${url}/rest/v1/aclab_fb_news` +
         `?select=fb_post_id,permalink_url,posted_at,title_th,title_en,summary_th,summary_en,ai_highlight_th,ai_highlight_en,category_key,category_th,category_en,image_url,image_alt` +
         `&is_relevant=eq.true&is_published=eq.true&order=posted_at.desc&limit=12`;
+      const headers = {
+        apikey: key,
+        Accept: 'application/json',
+      };
+      // Only send Authorization Bearer when using legacy JWT anon key (NOT sb_publishable_ keys!)
+      if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
       const res = await fetch(endpoint, {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          Accept: 'application/json',
-        },
+        headers,
         cache: 'no-store',
       });
       if (!res.ok) return [];
@@ -295,9 +305,37 @@
         </article>`;
     }).join('');
 
+    // Nong Genome AI Digest summary bar across the latest Facebook posts
+    const topTitles = allPosts.slice(0, 3).map((p) => {
+      const ttl = lang === 'th' ? (p.title_th || p.title_en) : (p.title_en || p.title_th);
+      return `“${ttl.length > 52 ? ttl.slice(0, 49) + '…' : ttl}”`;
+    }).join(', ');
+    const digestHtml = `
+      <div class="gn-digest">
+        <img class="gn-digest-avatar" src="${escapeHtml(logoSrc)}" alt="Nong Genome" width="34" height="34" loading="lazy">
+        <div class="gn-digest-copy">
+          <span class="gn-digest-label">${escapeHtml(tr.digestLabel)}</span>
+          <p class="gn-digest-text">${escapeHtml(tr.digestLead(allPosts.length, topTitles))}</p>
+        </div>
+        <button type="button" class="gn-digest-btn" data-gn-digest="1">${escapeHtml(tr.digestAsk)} →</button>
+      </div>`;
+
     const dividerHtml = `<div class="gn-divider-label">${escapeHtml(tr.moreUpdates)}</div>`;
 
-    rootEl.innerHTML = `${barHtml}${filtersHtml}<div class="gn-grid">${cardsHtml}</div>${dividerHtml}`;
+    rootEl.innerHTML = `${barHtml}${digestHtml}${filtersHtml}<div class="gn-grid">${cardsHtml}</div>${dividerHtml}`;
+
+    const digestBtn = rootEl.querySelector('[data-gn-digest]');
+    if (digestBtn) {
+      digestBtn.addEventListener('click', () => {
+        if (window.ACLabNongGenome && typeof window.ACLabNongGenome.ask === 'function') {
+          if (typeof window.ACLabNongGenome.open === 'function') window.ACLabNongGenome.open();
+          window.ACLabNongGenome.ask(tr.digestAskQuery);
+        } else {
+          const fab = document.getElementById('nong-genome-fab') || document.querySelector('.ng-fab');
+          if (fab) fab.click();
+        }
+      });
+    }
 
     // Bind category filter buttons
     rootEl.querySelectorAll('[data-gn-cat]').forEach((btn) => {

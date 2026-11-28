@@ -577,6 +577,12 @@
   line-height: 1.65;
   white-space: pre-line;
   overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ng-msg.is-bot .ng-bubble {
+  max-width: calc(100% - 44px);
 }
 
 .ng-msg.is-user .ng-bubble {

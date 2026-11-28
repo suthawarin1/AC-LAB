@@ -215,8 +215,7 @@
       papersCount: (p, m) => `ทีม ${m} คน · คลังเว็บ ${p} เรื่อง + ค้น DOI สด`,
       clear: 'ล้างบทสนทนา',
       close: 'ปิดหน้าต่าง',
-      greeting: (p, m) =>
-        `สวัสดีค่ะ! น้องชื่อ "น้อง Genome" ผู้ช่วยค้นหางานวิจัยของ The AC Lab\nน้อง Genome ดึงรายชื่อนักวิจัยในแล็บทั้ง ${m} ท่านไปค้นหาเปเปอร์จริงพร้อม DOI สดๆ จากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังแล็บ (${p} เรื่อง) ได้ทันทีค่ะ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อวิจัยที่สนใจได้เลยค่ะ!`,
+      greeting: (p, m) => pickFreshGreeting('th', p, m),
       jumpBtn: 'ดูบนหน้าเว็บ',
       doiBtn: 'เปิด DOI ↗',
       pdfBtn: 'PDF ↗',
@@ -246,8 +245,7 @@
       papersCount: (p, m) => `${m} lab members · ${p} web + Live DOI`,
       clear: 'Clear chat',
       close: 'Close',
-      greeting: (p, m) =>
-        `Hi! I'm Nong Genome, The AC Lab's AI research assistant.\nI automatically use our ${m} lab researchers' names to search real peer-reviewed publications and pull verified DOIs live from OpenAlex & Crossref, alongside our ${p} featured web papers!`,
+      greeting: (p, m) => pickFreshGreeting('en', p, m),
       jumpBtn: 'View on page',
       doiBtn: 'Open DOI ↗',
       pdfBtn: 'PDF ↗',
@@ -276,6 +274,116 @@
     mode: 'live',
     lastError: '',
   };
+
+  function pickNonRepeating(storageKey, pool) {
+    if (!pool.length) return '';
+    let lastIdx = -1;
+    try { lastIdx = Number(localStorage.getItem(storageKey) ?? -1); } catch (_) {}
+    const choices = pool.map((_, i) => i).filter(i => i !== lastIdx);
+    const pickedIdx = choices.length
+      ? choices[Math.floor(Math.random() * choices.length)]
+      : 0;
+    try { localStorage.setItem(storageKey, String(pickedIdx)); } catch (_) {}
+    return pool[pickedIdx];
+  }
+
+  function pickFreshGreeting(lang, papersCount, membersCount) {
+    const hr = new Date().getHours();
+    const path = location.pathname.toLowerCase();
+    const isBlog = path.includes('blog');
+    const isTeam = path.includes('team');
+    const isPub = path.includes('publication');
+
+    if (lang === 'en') {
+      const timeLead = hr < 12 ? 'Good morning!' : hr < 17 ? 'Good afternoon!' : hr < 22 ? 'Good evening!' : 'Researching late tonight?';
+      const pool = [
+        `${timeLead} I'm Nong Genome — your little AI companion at The AC Lab. Curious about a paper, plant genome, or our team today?`,
+        `Hi there! Nong Genome is ready to explore with you. Ask me for worldwide DOIs, lab photos, team cards, or anything about plant science!`,
+        `Welcome to The AC Lab! I'm Nong Genome — whether you need a quick research digest, a verified DOI, or a tour of our website, just ask!`,
+        `${timeLead} Ready to uncover something new from plants and molecules? Tell me what you'd like to search or learn today.`,
+        `Hello! I'm Nong Genome. I can pull live papers & figures from around the world, introduce our ${membersCount} lab members, or chat about science in any language!`,
+        `Hey! Drop a researcher's name, a plant species, or a science question — I'll fetch real DOIs, visuals, and summaries in seconds.`,
+        `Nice to see you! I'm Nong Genome. Want to hear the latest news from The AC Lab, explore chloroplast genomes, or find a paper?`,
+        isBlog
+          ? `Welcome to the Lab Blog! I'm Nong Genome — I write a fresh daily science column here too. Want to discuss today's article or search a paper?`
+          : isTeam
+          ? `Meeting the people behind The AC Lab? I'm Nong Genome — ask me about any researcher here and I'll pull their profile card & global papers!`
+          : isPub
+          ? `Browsing publications? Tell me a topic or author name and I'll hunt down verified DOIs and figures — even beyond what's listed on this page!`
+          : `Curiosity starts here! I'm Nong Genome — ask me about The AC Lab's research, latest Facebook updates, or any biology concept you're wondering about.`,
+      ];
+      return pickNonRepeating('aclab.ng.lastGreetEn', pool);
+    }
+
+    const timeLead = hr < 11
+      ? 'อรุณสวัสดิ์ค่ะ!'
+      : hr < 14
+      ? 'สวัสดีตอนเที่ยงค่ะ!'
+      : hr < 17
+      ? 'สวัสดีตอนบ่ายค่ะ!'
+      : hr < 21
+      ? 'สวัสดีตอนเย็นค่ะ!'
+      : 'ดึกแล้วยังขยันหาข้อมูลอยู่เลยนะคะ!';
+
+    const pool = [
+      `${timeLead} น้อง Genome มาแล้วค่ะ วันนี้อยากค้นหางานวิจัย ดูภาพประกอบ หรืออัปเดตข่าวสารของแล็บเรื่องไหน ถามหนูได้เลยนะคะ!`,
+      `สวัสดีค่ะ! น้อง Genome ยินดีต้อนรับสู่ The AC Lab ค่ะ อยากรู้จักสมาชิกในแล็บ ค้นเปเปอร์พร้อม DOI หรือชวนคุยเรื่องวิทย์ๆ พิมพ์มาได้เลยนะคะ`,
+      `เย้! เจอกันอีกแล้วค่ะ น้อง Genome พร้อมช่วยค้นงานวิจัยทั่วโลก ดึงภาพประกอบ หรือพาเดินชมส่วนต่างๆ ของเว็บให้เลยค่ะ วันนี้สนใจเรื่องอะไรดีคะ?`,
+      `${timeLead} มีคำถามเรื่องจีโนมพืช พฤกษเคมี หรือกำลังตามหาเปเปอร์ของอาจารย์ท่านไหนอยู่ไหมคะ? บอกน้อง Genome ได้เลยเดี๋ยวหนูรีบไปค้นให้ค่ะ!`,
+      `สวัสดีค่า~ น้อง Genome ผู้ช่วยตัวน้อยของ The AC Lab รายงานตัวค่ะ อยากดูข่าวล่าสุดจากเพจ Facebook แล็บ หรือขอความรู้วิทยาศาสตร์สั้นๆ ถามมาได้เลยนะคะ`,
+      `ยินดีที่ได้เจอกันค่ะ! วันนี้จะลองให้หนูช่วยสรุปงานวิจัย หาภาพจากเปเปอร์ หรือเปิดการ์ดแนะนำทีมวิจัยทั้ง ${membersCount} ท่านของแล็บดีคะ?`,
+      `ฮัลโหลค่ะ! น้อง Genome อยู่ที่นี่เสมอนะคะ พิมพ์ถามแบบสบายๆ เป็นภาษาไทย อังกฤษ หรือภาษาไหนก็ได้เลย หนูพร้อมตอบสุดๆ ค่ะ`,
+      `แวะมาเติมความรู้วิทยาศาสตร์กันหน่อยไหมคะ? น้อง Genome ช่วยอธิบายศัพท์ยากๆ เช่น chloroplast genome หรือหาเปเปอร์พร้อม DOI ให้ได้ในพริบตาเลยค่ะ!`,
+      isBlog
+        ? `ยินดีต้อนรับสู่หน้าบล็อกแล็บค่ะ! น้อง Genome แอบเขียนคอลัมน์ประจำวันไว้ให้ด้วยนะคะ อยากชวนคุยต่อจากบทความวันนี้หรือหาเปเปอร์เพิ่ม ถามได้เลยค่ะ!`
+        : isTeam
+        ? `กำลังดูสมาชิกทีม The AC Lab อยู่ใช่ไหมคะ? พิมพ์ชื่ออาจารย์หรือนักวิจัยที่สนใจได้เลย เดี๋ยวน้อง Genome เปิดการ์ดโปรไฟล์พร้อมดึงงานวิจัยทั่วโลกมาให้ดูค่ะ!`
+        : isPub
+        ? `กำลังมองหางานวิจัยเรื่องไหนอยู่คะ? บอกชื่อพืช หัวข้อ หรือชื่ออาจารย์ได้เลย น้อง Genome ค้นได้ทั้งในเว็บ (${papersCount} เรื่อง) และฐานข้อมูลทั่วโลกพร้อม DOI ค่ะ!`
+        : `ความอยากรู้อยากเห็นเริ่มต้นที่นี่ค่ะ! น้อง Genome พร้อมพาสำรวจทุกซอกทุกมุมของ The AC Lab — ลองถามอะไรสนุกๆ หรือขอเปเปอร์สัก 1 เรื่องได้เลยนะคะ`,
+    ];
+    return pickNonRepeating('aclab.ng.lastGreetTh', pool);
+  }
+
+  function pickFreshPrompts(lang) {
+    const pool = lang === 'en'
+      ? [
+          'Show The AC Lab team member cards',
+          'Latest news from The AC Lab Facebook page',
+          'Find 1 paper by Arunrat Chaveerach with figure & DOI',
+          'Show photos of The AC Lab atmosphere',
+          'What is a chloroplast genome?',
+          'Most cited worldwide papers by Prof. Arunrat',
+          'Read today’s daily blog by Nong Genome',
+        ]
+      : [
+          'แนะนำสมาชิกและอาจารย์ในทีม The AC Lab',
+          'ช่วงนี้เพจ Facebook ของแล็บมีข่าวอะไรบ้าง',
+          'ขอภาพบรรยากาศในห้องแล็บ The AC Lab',
+          'หางานวิจัยของ ศ. ดร. อรุณรัตน์ 1 เรื่องพร้อม DOI',
+          'chloroplast genome คืออะไร อธิบายเข้าใจง่ายๆ',
+          'เปเปอร์ของแล็บที่ถูกอ้างอิงมากที่สุด',
+          'วันนี้บล็อกประจำวันของน้อง Genome เขียนเรื่องอะไร',
+        ];
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 3);
+  }
+
+  function pickWelcomeSpeech(isTh) {
+    const pool = isTh
+      ? [
+          'สวัสดีค่ะ! <strong>น้อง Genome</strong> อยู่ตรงนี้นะคะ<br>ถามหางานวิจัยหรือคุยกับหนูได้ตลอดเลย',
+          'แวะมาทักทายค่ะ! <strong>น้อง Genome</strong> พร้อมแล้ว<br>อยากดูข่าวแล็บหรือหาเปเปอร์กดเรียกหนูนะ',
+          'ยินดีต้อนรับสู่ The AC Lab ค่ะ!<br>มีอะไรสงสัยเรียก <strong>น้อง Genome</strong> ตรงมุมขวาล่างได้เลย',
+          'ฮัลโหลค่ะ! วันนี้อยากค้นงานวิจัยหรือดูภาพแล็บไหมคะ?<br><strong>น้อง Genome</strong> รออยู่ตรงนี้นะคะ',
+        ]
+      : [
+          'Hi! <strong>Nong Genome</strong> is right here.<br>Ask me about research or papers anytime!',
+          'Welcome to The AC Lab!<br>Tap <strong>Nong Genome</strong> anytime for papers, photos & news.',
+          'Curiosity starts here!<br><strong>Nong Genome</strong> is ready to explore with you.',
+        ];
+    return pickNonRepeating(isTh ? 'aclab.ng.lastWarpTh' : 'aclab.ng.lastWarpEn', pool);
+  }
 
   const t = () => COPY[state.lang] || COPY.th;
   const el = (tag, cls, text) => {
@@ -1402,6 +1510,26 @@
 
   let inlineBar, inlineInput, chipsWrap, fab, backdrop, drawer, msgList, composerInput, sendBtn, modeDot, modeLabel, countLabel;
 
+  function sanitizeReplyText(raw) {
+    let s = String(raw || '').trim();
+    if (s.startsWith('{') && /"answer"\s*:/.test(s)) {
+      try {
+        const parsed = JSON.parse(s);
+        if (typeof parsed?.answer === 'string') return parsed.answer.trim();
+      } catch (_) {
+        const m = s.match(/"answer"\s*:\s*"((?:\\.|[^"\\])*)"/) || s.match(/"answer"\s*:\s*"([\s\S]+)$/);
+        if (m?.[1]) {
+          return m[1]
+            .replace(/\\n/g, '\n')
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, '\\')
+            .trim();
+        }
+      }
+    }
+    return s;
+  }
+
   function appendMessage(role, text, extra = {}) {
     const row = el('div', 'ng-msg ' + (role === 'user' ? 'is-user' : 'is-bot'));
     if (role === 'bot') row.append(makeAvatar('ng-msg-avatar'));
@@ -1412,7 +1540,7 @@
       dots.append(el('span'), el('span'), el('span'));
       bubble.append(dots);
     } else {
-      bubble.append(document.createTextNode(text));
+      bubble.append(document.createTextNode(role === 'bot' ? sanitizeReplyText(text) : text));
     }
 
     if (Array.isArray(extra.authorStats) && extra.authorStats.length) {
@@ -1508,7 +1636,7 @@
     state.history = [];
     msgList.replaceChildren();
     appendMessage('bot', t().greeting(state.papers.length, state.members.length), {
-      followUpQuestions: t().quickPrompts.slice(0, 3),
+      followUpQuestions: pickFreshPrompts(state.lang),
     });
   }
 
@@ -1748,9 +1876,7 @@
 
     const speech = el('div', 'ng-welcome-speech');
     const isTh = state.lang === 'th';
-    speech.innerHTML = isTh
-      ? 'สวัสดีค่ะ! <strong>น้อง Genome</strong> อยู่ตรงนี้นะคะ<br>ถามหางานวิจัยหรือคุยกับหนูได้ตลอดเลย'
-      : 'Hi! <strong>Nong Genome</strong> is right here.<br>Ask me about research or papers anytime!';
+    speech.innerHTML = pickWelcomeSpeech(isTh);
 
     let finished = false;
     let t1, t2, t3;

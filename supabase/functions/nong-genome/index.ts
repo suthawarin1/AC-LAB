@@ -21,6 +21,130 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
+// Verified real visual gallery of The AC Lab (used whenever visitors ask to see the lab, equipment, fieldwork, or team scenes!)
+const LAB_MEDIA_CATALOG: Array<MediaItem & { tags: string[] }> = [
+  {
+    url: `${SITE_ORIGIN}/assets/laboratory.jpg`,
+    title: "บรรยากาศห้องปฏิบัติการ The AC Lab",
+    caption: "พื้นที่ทำวิจัยด้านจีโนมิกส์พืช พฤกษเคมี และชีวการแพทย์ อาคาร SC.03 คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น",
+    sourceLabel: "The AC Lab · KKU",
+    sourceUrl: `${SITE_ORIGIN}/th/about/`,
+    kind: "lab",
+    tags: ["lab", "laboratory", "บรรยากาศ", "ห้องแล็บ", "ห้องแลป", "ห้องปฏิบัติการ", "sc03", "วิจัย", "kku"],
+  },
+  {
+    url: `${SITE_ORIGIN}/assets/discovery.jpg`,
+    title: "การทดลองระดับโมเลกุลและปิเปตในแล็บ",
+    caption: "การเตรียมตัวอย่างและวิเคราะห์สารสกัดพืชและดีเอ็นเอในห้องปฏิบัติการ The AC Lab",
+    sourceLabel: "The AC Lab · Lab Work",
+    sourceUrl: `${SITE_ORIGIN}/th/about/`,
+    kind: "lab",
+    tags: ["lab", "pipette", "dna", "บรรยากาศ", "ห้องแล็บ", "ห้องแลป", "ทดลอง", "โมเลกุล"],
+  },
+  {
+    url: `${SITE_ORIGIN}/team/images/research.jpg`,
+    title: "บรรยากาศการทำงานวิจัยของทีม The AC Lab",
+    caption: "ทีมอาจารย์และนักวิจัย The AC Lab คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น",
+    sourceLabel: "The AC Lab · Team",
+    sourceUrl: `${SITE_ORIGIN}/th/team/`,
+    kind: "lab",
+    tags: ["team", "research", "บรรยากาศ", "ห้องแล็บ", "ห้องแลป", "ทีม", "นักวิจัย"],
+  },
+  {
+    url: `${SITE_ORIGIN}/assets/bento-chemistry.jpg`,
+    title: "งานวิจัยด้านพฤกษเคมี (Phytochemistry)",
+    caption: "เครื่องแก้วและสารสกัดจากพืชธรรมชาติเพื่อศึกษาองค์ประกอบทางเคมีและฤทธิ์ทางชีวภาพ",
+    sourceLabel: "The AC Lab · Phytochemistry",
+    sourceUrl: `${SITE_ORIGIN}/th/about/`,
+    kind: "lab",
+    tags: ["chemistry", "phytochemistry", "สารสกัด", "พฤกษเคมี", "เคมี", "สมุนไพร"],
+  },
+  {
+    url: `${SITE_ORIGIN}/assets/bento-microscopy.jpg`,
+    title: "การศึกษาเซลล์และชีวการแพทย์ (Biomedical Microscopy)",
+    caption: "การติดตามการตอบสนองของเซลล์และกลไกระดับโมเลกุลภายใต้กล้องจุลทรรศน์",
+    sourceLabel: "The AC Lab · Biomedicine",
+    sourceUrl: `${SITE_ORIGIN}/th/about/`,
+    kind: "lab",
+    tags: ["cell", "cancer", "microscopy", "เซลล์", "มะเร็ง", "ชีวการแพทย์", "กล้องจุลทรรศน์"],
+  },
+  {
+    url: `${SITE_ORIGIN}/assets/fieldwork.jpg`,
+    title: "การสำรวจความหลากหลายทางชีวภาพและเก็บตัวอย่างพืช",
+    caption: "งานภาคสนามด้านอนุกรมวิธานพืชและความหลากหลายทางชีวภาพของ The AC Lab",
+    sourceLabel: "The AC Lab · Fieldwork",
+    sourceUrl: `${SITE_ORIGIN}/th/about/`,
+    kind: "lab",
+    tags: ["fieldwork", "plant", "forest", "biodiversity", "ภาคสนาม", "พืช", "ธรรมชาติ", "อนุกรมวิธาน"],
+  },
+];
+
+function matchLabAndNewsMedia(question: string, extras: Record<string, unknown>, limit = 3): MediaItem[] {
+  const q = question.toLowerCase();
+  const out: MediaItem[] = [];
+  const seen = new Set<string>();
+
+  // 1. Check live Facebook News photos first if user asks about Facebook / news / recent activities
+  const fbNews = Array.isArray(extras.facebookNews) ? extras.facebookNews as Array<{ title_th?: string; title_en?: string; summary_th?: string; image_url?: string; permalink_url?: string }> : [];
+  if (/เฟส|เฟซ|facebook|เพจ|ข่าว|กิจกรรม|ล่าสุด|อัปเดต|news|post|update/i.test(q)) {
+    for (const post of fbNews) {
+      if (!post?.image_url || seen.has(post.image_url)) continue;
+      seen.add(post.image_url);
+      out.push({
+        url: post.image_url,
+        title: post.title_th || post.title_en || "ข่าวสารจาก The AC Lab",
+        caption: String(post.summary_th || "").slice(0, 140),
+        sourceLabel: "Facebook · The AC Lab",
+        sourceUrl: post.permalink_url || "https://www.facebook.com/profile.php?id=61596337405692",
+        kind: "news",
+      });
+      if (out.length >= limit) return out;
+    }
+  }
+
+  // 2. Match verified Lab atmosphere / research / fieldwork photos
+  const scored = LAB_MEDIA_CATALOG.map((item) => {
+    const score = item.tags.reduce((acc, tag) => acc + (q.includes(tag) ? 2 : 0), 0);
+    return { item, score };
+  }).sort((a, b) => b.score - a.score);
+
+  const isLabSceneQuery = /บรรยากาศ|ห้องแล็บ|ห้องแลป|เเล็บ|เเลป|ห้องปฏิบัติการ|ในแล็บ|แล็บเรา|the ac lab|ac lab|lab\s*(?:photo|image|atmosphere|tour|scene|inside)/i.test(q);
+  for (const { item, score } of scored) {
+    if (score > 0 || isLabSceneQuery) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      out.push({
+        url: item.url,
+        title: item.title,
+        caption: item.caption,
+        sourceLabel: item.sourceLabel,
+        sourceUrl: item.sourceUrl,
+        kind: item.kind,
+      });
+      if (out.length >= limit) break;
+    }
+  }
+
+  // Also append 1 recent Facebook lab photo if asking about lab atmosphere!
+  if (isLabSceneQuery && out.length < limit) {
+    for (const post of fbNews) {
+      if (!post?.image_url || seen.has(post.image_url)) continue;
+      seen.add(post.image_url);
+      out.push({
+        url: post.image_url,
+        title: post.title_th || post.title_en || "กิจกรรมจากเพจ The AC Lab",
+        caption: String(post.summary_th || "").slice(0, 140),
+        sourceLabel: "Facebook · The AC Lab",
+        sourceUrl: post.permalink_url || "https://www.facebook.com/profile.php?id=61596337405692",
+        kind: "news",
+      });
+      if (out.length >= limit) break;
+    }
+  }
+
+  return out.slice(0, limit);
+}
+
 interface Member {
   id: string;
   group: string;
@@ -360,29 +484,43 @@ async function fetchPaperOgImage(paper: PaperRecord): Promise<MediaItem | null> 
       const ct = res.headers.get("content-type") || "";
       if (!ct.includes("html")) continue;
 
-      // Read only first ~64 KB of HTML head/top body for speed
+      // Read up to 140 KB of HTML so we catch Nature/Springer/MDPI inline article figures too!
       const reader = res.body?.getReader();
       if (!reader) continue;
       let html = "";
       const decoder = new TextDecoder();
-      while (html.length < 65_000) {
+      while (html.length < 140_000) {
         const { done, value } = await reader.read();
         if (done) break;
         html += decoder.decode(value, { stream: true });
       }
       reader.cancel().catch(() => {});
 
+      const candidateUrls: string[] = [];
+
+      // 1. Direct real research figures from Nature / Scientific Reports / Springer / BMC / MDPI / PMC
+      const inlineFigureMatches = [
+        ...html.matchAll(/https?:\/\/media\.springernature\.com\/(?:lw\d+|full|m\d+)\/springer-static\/image\/art%3A[^"'\s<>]+/gi),
+        ...html.matchAll(/https?:\/\/www\.mdpi\.com\/[a-z0-9-]+\/[a-z0-9-]+\/article_deploy\/html\/images\/[^"'\s<>]+\.(?:png|jpe?g|webp)/gi),
+        ...html.matchAll(/https?:\/\/(?:cdn\.ncbi\.nlm\.nih\.gov|www\.ncbi\.nlm\.nih\.gov|pmc\.ncbi\.nlm\.nih\.gov)\/pmc\/blobs\/[^"'\s<>]+\.(?:png|jpe?g|webp)/gi),
+      ];
+      for (const m of inlineFigureMatches) {
+        if (m[0]) candidateUrls.push(m[0].replace(/&amp;/g, "&"));
+      }
+
+      // 2. Meta og:image / twitter:image / citation_figure_url
       const metaMatches = [
         ...html.matchAll(/<meta\b[^>]+(?:property|name)=["'](?:og:image|twitter:image|citation_figure_url)["'][^>]+content=["']([^"']+)["']/gi),
         ...html.matchAll(/<meta\b[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image|citation_figure_url)["']/gi),
       ];
       for (const m of metaMatches) {
-        const raw = m[1]?.trim();
-        if (!raw) continue;
+        if (m[1]) candidateUrls.push(m[1].trim().replace(/&amp;/g, "&"));
+      }
+
+      for (const raw of candidateUrls) {
         let abs = raw;
         try { abs = new URL(raw, res.url).href; } catch { continue; }
         if (!isLikelyUsefulImageUrl(abs)) continue;
-        // Skip generic Nature / Springer / Elsevier sitewide share cards
         if (/springernature\.com\/.*logo|nature\.com\/static\/images|mdpi\.com\/img\/mdpi|sciencedirectassets.*logo/i.test(abs)) continue;
         return {
           url: abs,
@@ -784,7 +922,8 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: R
       const baseRest = supabaseUrl.replace(/\/$/, "");
       const restHeaders = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: "application/json" };
 
-      const [cmsRes, pubTeamRes, fbNewsRes, liveSitemap] = await Promise.all([
+      // Future-proof: fetch ALL rows in aclab_cms_public_pages + approved team + curated FB news + daily blog + sitemap
+      const [cmsRes, pubTeamRes, fbNewsRes, dailyBlogRes, liveSitemap] = await Promise.all([
         fetch(`${baseRest}/rest/v1/aclab_cms_public_pages?select=page_id,content`, {
           headers: restHeaders,
           cache: "no-store",
@@ -800,6 +939,11 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: R
           cache: "no-store",
           signal: AbortSignal.timeout(4000),
         }).catch(() => null),
+        fetch(`${baseRest}/rest/v1/aclab_genome_blog?select=id,publish_date,category_th,category_en,title_th,title_en,summary_th,summary_en,cover_image_url&is_published=eq.true&order=publish_date.desc&limit=1`, {
+          headers: restHeaders,
+          cache: "no-store",
+          signal: AbortSignal.timeout(4000),
+        }).catch(() => null),
         fetchLiveSitemapUrls(),
       ]);
 
@@ -807,6 +951,10 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: R
       if (fbNewsRes && fbNewsRes.ok) {
         const fbRows = await fbNewsRes.json().catch(() => null);
         if (Array.isArray(fbRows) && fbRows.length) extras.facebookNews = fbRows;
+      }
+      if (dailyBlogRes && dailyBlogRes.ok) {
+        const blogRows = await dailyBlogRes.json().catch(() => null);
+        if (Array.isArray(blogRows) && blogRows.length) extras.nongGenomeDailyBlog = blogRows;
       }
 
       if (cmsRes.ok) {
@@ -871,12 +1019,65 @@ async function loadLabKnowledge(fallbackCatalog: PaperRecord[], clientMembers: R
 // Gemini API Helpers
 // ---------------------------------------------------------------------------
 
+function unescapeJsonString(raw: string): string {
+  try {
+    return JSON.parse(`"${raw}"`);
+  } catch {
+    return raw
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, "")
+      .replace(/\\t/g, " ")
+      .replace(/\\"/g, '"')
+      .replace(/\\\\/g, "\\");
+  }
+}
+
 function safeParseModelJSON(rawText: string) {
   const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
   try {
     return JSON.parse(cleaned);
   } catch {
-    return { answer: cleaned, selectedPaperIds: [], selectedMemberIds: [], suggestedLinks: [], infoCards: [], followUpQuestions: [] };
+    // Recover cleanly if Gemini truncated long JSON near maxOutputTokens!
+    const fallback: Record<string, unknown> = {
+      answer: "",
+      selectedPaperIds: [],
+      selectedMemberIds: [],
+      includeMedia: false,
+      suggestedLinks: [],
+      infoCards: [],
+      followUpQuestions: [],
+    };
+
+    // 1. Extract "answer": "..." (complete OR truncated before closing quote)
+    const fullAns = cleaned.match(/"answer"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    if (fullAns?.[1]) {
+      fallback.answer = unescapeJsonString(fullAns[1]).trim();
+    } else {
+      const partialAns = cleaned.match(/"answer"\s*:\s*"([\s\S]+)$/);
+      if (partialAns?.[1]) {
+        fallback.answer = unescapeJsonString(partialAns[1].replace(/\\?$/, "")).trim();
+      } else if (!cleaned.startsWith("{")) {
+        fallback.answer = cleaned;
+      }
+    }
+
+    // 2. Recover arrays if present before truncation
+    const extractArray = (key: string) => {
+      const m = cleaned.match(new RegExp(`"${key}"\\s*:\\s*(\\[[\\s\\S]*?\\])`));
+      if (m?.[1]) {
+        try { return JSON.parse(m[1]); } catch { return []; }
+      }
+      return [];
+    };
+
+    fallback.selectedPaperIds = extractArray("selectedPaperIds");
+    fallback.selectedMemberIds = extractArray("selectedMemberIds");
+    fallback.suggestedLinks = extractArray("suggestedLinks");
+    fallback.infoCards = extractArray("infoCards");
+    fallback.followUpQuestions = extractArray("followUpQuestions");
+    if (/"includeMedia"\s*:\s*true/i.test(cleaned)) fallback.includeMedia = true;
+
+    return fallback;
   }
 }
 
@@ -1095,7 +1296,7 @@ Deno.serve(async (req) => {
       0.1,
     );
 
-    const asksImageExplicit = /ขอรูป|ขอภาพ|ดูรูป|ดูภาพ|แสดงรูป|แสดงภาพ|มีภาพ|มีรูป|ภาพประกอบ|figure|image|photo|picture|diagram/i.test(question);
+    const asksImageExplicit = /ขอรูป|ขอภาพ|ดูรูป|ดูภาพ|แสดงรูป|แสดงภาพ|มีภาพ|มีรูป|ภาพประกอบ|ภาพถ่าย|รูปถ่าย|รูปภาพ|บรรยากาศ|figure|image|photo|picture|diagram/i.test(question);
     const asksTeamExplicit = /ทีมวิจัย|สมาชิก|คนในแล็บ|คนในเเลป|อาจารย์|หัวหน้าแล็บ|member|team|roster|faculty|professor/i.test(question);
 
     const plan = planRes.ok && planRes.parsed
@@ -1167,20 +1368,31 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Resolve REAL visual media in parallel (external research paper figures + Wikimedia science images!)
+    // Resolve REAL visual media in parallel:
+    // 1) Lab & Facebook News photos, 2) External Research Paper Figures, 3) Wikimedia Science Images!
     const wantsImages = Boolean(plan.wantsImages || asksImageExplicit);
+    const labAndNewsMedia = wantsImages ? matchLabAndNewsMedia(question, extras, 3) : [];
     const imageQuery = String(plan.imageQuery || keywords || "").trim();
-    const shouldFetchPaperFigs = wantsImages || livePapers.length > 0;
+    const shouldFetchPaperFigs = (wantsImages && !labAndNewsMedia.length) || livePapers.length > 0;
 
     const [paperMedia, scienceMedia] = await Promise.all([
       shouldFetchPaperFigs ? resolvePaperMedia(livePapers.length ? livePapers : papers, wantsImages ? 3 : 2) : Promise.resolve([]),
       wantsImages && imageQuery ? fetchWikimediaScienceImages(imageQuery, 3) : Promise.resolve([]),
     ]);
 
-    // Merge real images (prioritize research paper figures when papers are involved, plus Wikimedia science diagrams)
+    // If user asked for a paper image and the paper was paywalled (no figure extracted), fall back to Wikimedia for its topic!
+    let fallbackTopicMedia: MediaItem[] = [];
+    if (wantsImages && !labAndNewsMedia.length && !paperMedia.length && !scienceMedia.length) {
+      const topPaperTitle = livePapers[0]?.title || papers[0]?.title || "";
+      const speciesMatch = topPaperTitle.match(/\b(Barleria|Cratoxylum|Solanum\s+[a-z]+|Morinda\s+citrifolia|Chloroplast\s+genome|Zingiber|Curcuma|Piper|Cannabis)\b/i);
+      const fallbackQuery = speciesMatch?.[0] || imageQuery || "Plant laboratory";
+      fallbackTopicMedia = await fetchWikimediaScienceImages(fallbackQuery, 2);
+    }
+
+    // Merge real images (prioritizing lab/news photos for lab queries, then paper figures, then Wikimedia science diagrams)
     const mergedMedia: MediaItem[] = [];
     const seenImg = new Set<string>();
-    for (const item of [...paperMedia, ...scienceMedia]) {
+    for (const item of [...labAndNewsMedia, ...paperMedia, ...scienceMedia, ...fallbackTopicMedia]) {
       if (!item?.url || seenImg.has(item.url)) continue;
       seenImg.add(item.url);
       mergedMedia.push(item);
@@ -1347,7 +1559,7 @@ Deno.serve(async (req) => {
           `3. การ์ดสมาชิกในแล็บ (selectedMemberIds): หากผู้ใช้ถามถึงสมาชิกในแล็บ ทีมวิจัย อาจารย์ นักศึกษา หรือชื่อคนใดคนหนึ่ง (รวมถึงสมาชิกที่เพิ่งเพิ่มใหม่) ให้ส่ง id ของสมาชิกคนนั้นๆ ใน selectedMemberIds (สูงสุด 6 คน) เพื่อแสดงการ์ดโปรไฟล์พร้อมรูปและปุ่มค้นงานวิจัย!`,
           `4. ลิงก์เชื่อมต่อไปยังส่วนต่างๆ ของเว็บ (suggestedLinks): หากผู้ใช้ถามถึงหน้าเว็บใดๆ (เช่น ทีมวิจัย, ผลงานตีพิมพ์, บล็อก, รางวัล, ทุนวิจัย, สิทธิบัตร, ติดต่อ, เพจ Facebook หรือหน้าใหม่ใดๆ ในสารบัญ siteDirectory) ให้เลือกลิงก์จริงจาก siteDirectory ใส่ใน suggestedLinks (1-4 ลิงก์) เพื่อให้ผู้ใช้กดวาปไปหน้านั้นได้ทันที!`,
           `5. การ์ดข้อมูลทั่วไป/ข่าวสาร (infoCards): หากผู้ใช้ถามเกี่ยวกับข่าว Facebook ล่าสุด รางวัล ทุนวิจัย บทความบล็อก หรือรายการใหม่ๆ ใน CMS (เช่น ผลิตภัณฑ์/กิจกรรม) สามารถสร้าง infoCards สูงสุด 3 การ์ดจากข้อมูลจริง (ใช้ imageUrl และ url จริงจากข้อมูลเท่านั้น ห้ามแต่ง URL เอง!)`,
-          `6. หากมีภาพจริงจากงานวิจัย/Wikimedia แนบอยู่ในบริบทและเกี่ยวข้องกับคำถาม ให้ตั้ง includeMedia = true`,
+          `6. ภาพประกอบ (includeMedia): ${mergedMedia.length ? `ตอนนี้มีภาพจริงพร้อมแสดง ${mergedMedia.length} ภาพแล้ว ให้ตั้ง includeMedia = true เพื่อให้ภาพแสดงด้านล่างคำตอบ!` : `ตอนนี้ยังไม่มีภาพแนบในระบบ ห้ามบอกว่า "จัดภาพมาให้ชมแล้ว" ถ้ายังไม่มีภาพจริง!`}`,
           `7. สร้าง followUpQuestions 2-3 ข้อสั้นๆ เป็นภาษาไทยที่ชวนคุยต่อ`,
         ].join("\n")
       : [
@@ -1359,7 +1571,7 @@ Deno.serve(async (req) => {
           `3. Member Profile Cards (selectedMemberIds): Whenever the user asks about the team or specific lab member(s) (including newly added members), put their exact IDs in selectedMemberIds (up to 6) to render rich profile cards!`,
           `4. Dynamic Website Navigation (suggestedLinks): Whenever relevant to any section of the website (including newly added future pages from siteDirectory), include 1-4 exact verified URLs from siteDirectory in suggestedLinks.`,
           `5. Rich Entity/News Cards (infoCards): When answering about Facebook news, awards, funding, blog posts, or any new CMS items, you may return up to 3 infoCards using ONLY verified URLs and imageUrls from the data above.`,
-          `6. Set includeMedia = true if the real research paper figures or Wikimedia images in context are helpful for the answer.`,
+          `6. Visuals (includeMedia): ${mergedMedia.length ? `${mergedMedia.length} verified real image(s) are ready to display — set includeMedia = true to show them below your reply!` : `No verified images are currently attached — do NOT claim you are showing an image right now.`}`,
           `7. Provide 2-3 concise followUpQuestions in the SAME LANGUAGE as the user's message.`,
         ].join("\n");
 
@@ -1404,7 +1616,7 @@ Deno.serve(async (req) => {
       required: ["answer", "selectedPaperIds", "selectedMemberIds", "includeMedia", "suggestedLinks", "infoCards", "followUpQuestions"],
     };
 
-    const ansRes = await callGeminiJSON(apiKey, mainModels, answerPrompt, contents, answerSchema, 2400, 0.52);
+    const ansRes = await callGeminiJSON(apiKey, mainModels, answerPrompt, contents, answerSchema, 4096, 0.5);
     if (!ansRes.ok || !ansRes.parsed) {
       return new Response(JSON.stringify({ error: "Upstream Gemini error", detail: ansRes.error }), { status: 502, headers });
     }
