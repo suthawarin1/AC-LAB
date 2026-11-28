@@ -39,14 +39,68 @@
 
   // Core AC Lab researchers seed (automatically merged with team/site.json & live CMS!)
   const SEED_MEMBERS = [
-    { id: 'arunrat', group: 'pi', en: 'Arunrat Chaveerach', th: 'อรุณรัตน์ ฉวีราช', aliases: ['อรุณรัตน์', 'ฉวีราช', 'อ.อรุณรัตน์', 'ศ.อรุณรัตน์', 'chaveerach', 'arunrat'] },
-    { id: 'tawatchai', group: 'pi', en: 'Tawatchai Tanee', th: 'ธวัดชัย ธานี', aliases: ['ธวัดชัย', 'ธานี', 'อ.ธวัดชัย', 'รศ.ธวัดชัย', 'tanee', 'tawatchai'] },
-    { id: 'runglawan', group: 'pi', en: 'Runglawan Sudmoon', th: 'รุ่งลาวัลย์ สุดมูล', aliases: ['รุ่งลาวัลย์', 'สุดมูล', 'อ.รุ่งลาวัลย์', 'ผศ.รุ่งลาวัลย์', 'sudmoon', 'runglawan'] },
-    { id: 'sanit', group: 'collaboration', en: 'Sanit Kaewdaungdee', th: 'สานิตย์ แก้วดวงดี', aliases: ['สานิตย์', 'แก้วดวงดี', 'kaewdaungdee', 'sanit'] },
-    { id: 'nisachon', group: 'collaboration', en: 'Nisachon Jangpromma', th: 'นิศาชล แจ้งพรมมา', aliases: ['นิศาชล', 'แจ้งพรมมา', 'jangpromma', 'nisachon'] },
-    { id: 'sakda', group: 'collaboration', en: 'Sakda Daduang', th: 'ศักดา ดาดวง', aliases: ['ศักดา', 'ดาดวง', 'daduang', 'sakda'] },
-    { id: 'yannick', group: 'collaboration', en: 'Yannick D. Benoit', th: '', aliases: ['yannick', 'benoit'] },
-    { id: 'shiou-yih', group: 'collaboration', en: 'Shiou Yih Lee', th: '', aliases: ['shiou', 'shiou yih'] },
+    {
+      id: 'arunrat', group: 'pi', en: 'Arunrat Chaveerach', th: 'อรุณรัตน์ ฉวีราช',
+      academicTitle: { en: 'Professor, Ph.D.', th: 'ศาสตราจารย์ ดร.' },
+      position: { en: 'Principal Investigator', th: 'หัวหน้าทีมวิจัย' },
+      affiliation: { en: 'Department of Biology, Faculty of Science, Khon Kaen University', th: 'สาขาวิชาชีววิทยา คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น' },
+      expertise: { en: ['Molecular systematics', 'Phytochemistry', 'Toxicity testing', 'Green nanotech'], th: ['อนุกรมวิธานเชิงโมเลกุล', 'พฤกษเคมี', 'การทดสอบความเป็นพิษ', 'นาโนเทคโนโลยีสีเขียว'] },
+      email: 'raccha@kku.ac.th', photo: assetURL('team/profiles/arunrat.jpg'),
+      aliases: ['อรุณรัตน์', 'ฉวีราช', 'อ.อรุณรัตน์', 'ศ.อรุณรัตน์', 'chaveerach', 'arunrat']
+    },
+    {
+      id: 'tawatchai', group: 'pi', en: 'Tawatchai Tanee', th: 'ธวัดชัย ธานี',
+      academicTitle: { en: 'Associate Professor, Ph.D.', th: 'รองศาสตราจารย์ ดร.' },
+      position: { en: 'Principal Investigator', th: 'นักวิจัยหลัก' },
+      affiliation: { en: 'Faculty of Environment and Resource Studies, Mahasarakham University', th: 'คณะสิ่งแวดล้อมและทรัพยากรศาสตร์ มหาวิทยาลัยมหาสารคาม' },
+      aliases: ['ธวัดชัย', 'ธานี', 'อ.ธวัดชัย', 'รศ.ธวัดชัย', 'tanee', 'tawatchai']
+    },
+    {
+      id: 'runglawan', group: 'pi', en: 'Runglawan Sudmoon', th: 'รุ่งลาวัลย์ สุดมูล',
+      academicTitle: { en: 'Assistant Professor, Ph.D.', th: 'ผู้ช่วยศาสตราจารย์ ดร.' },
+      position: { en: 'Principal Investigator', th: 'นักวิจัยหลัก' },
+      affiliation: { en: 'Faculty of Law, Khon Kaen University', th: 'คณะนิติศาสตร์ มหาวิทยาลัยขอนแก่น' },
+      photo: assetURL('team/profiles/runglawan.jpg'),
+      aliases: ['รุ่งลาวัลย์', 'สุดมูล', 'อ.รุ่งลาวัลย์', 'ผศ.รุ่งลาวัลย์', 'sudmoon', 'runglawan']
+    },
+    {
+      id: 'sanit', group: 'collaboration', en: 'Sanit Kaewdaungdee', th: 'สานิตย์ แก้วดวงดี',
+      academicTitle: { en: 'Ph.D.', th: 'ดร.' },
+      position: { en: 'Researcher', th: 'นักวิจัย' },
+      affiliation: { en: 'Department of Biology, Faculty of Science, Khon Kaen University', th: 'สาขาวิชาชีววิทยา คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น' },
+      aliases: ['สานิตย์', 'แก้วดวงดี', 'kaewdaungdee', 'sanit']
+    },
+    {
+      id: 'nisachon', group: 'collaboration', en: 'Nisachon Jangpromma', th: 'นิศาชล แจ้งพรมมา',
+      academicTitle: { en: 'Assistant Professor, Ph.D.', th: 'ผู้ช่วยศาสตราจารย์ ดร.' },
+      position: { en: 'Collaborator', th: 'นักวิจัยร่วม' },
+      affiliation: { en: 'Faculty of Science, Khon Kaen University', th: 'คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น' },
+      photo: assetURL('team/profiles/nisachon.jpg'),
+      aliases: ['นิศาชล', 'แจ้งพรมมา', 'jangpromma', 'nisachon']
+    },
+    {
+      id: 'sakda', group: 'collaboration', en: 'Sakda Daduang', th: 'ศักดา ดาดวง',
+      academicTitle: { en: 'Professor, Ph.D.', th: 'ศาสตราจารย์ ดร.' },
+      position: { en: 'Collaborator', th: 'นักวิจัยร่วม' },
+      affiliation: { en: 'Faculty of Science, Khon Kaen University', th: 'คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น' },
+      aliases: ['ศักดา', 'ดาดวง', 'daduang', 'sakda']
+    },
+    {
+      id: 'yannick', group: 'collaboration', en: 'Yannick D. Benoit', th: '',
+      academicTitle: { en: 'Associate Professor, Ph.D.', th: 'Associate Professor, Ph.D.' },
+      position: { en: 'Collaborator', th: 'นักวิจัยร่วมนานาชาติ' },
+      affiliation: { en: 'University of Ottawa, Canada', th: 'University of Ottawa, Canada' },
+      photo: assetURL('team/profiles/yannick.jpg'),
+      aliases: ['yannick', 'benoit']
+    },
+    {
+      id: 'shiou-yih', group: 'collaboration', en: 'Shiou Yih Lee', th: '',
+      academicTitle: { en: 'Professor, Ph.D.', th: 'Professor, Ph.D.' },
+      position: { en: 'Collaborator', th: 'นักวิจัยร่วมนานาชาติ' },
+      affiliation: { en: 'INTI International University, Malaysia', th: 'INTI International University, Malaysia' },
+      photo: assetURL('team/profiles/shiou-yih.webp'),
+      aliases: ['shiou', 'shiou yih']
+    },
   ];
 
   // Built-in AC Lab featured papers seed
@@ -248,22 +302,48 @@
     return img;
   }
 
-  function normalizeMemberList(rawMembers) {
+  function resolveTeamPhoto(rawPhoto, mediaMap) {
+    let src = String(rawPhoto || '').trim();
+    if (!src) return '';
+    if (mediaMap && mediaMap[src]) src = String(mediaMap[src]).trim();
+    if (!src) return '';
+    if (/^(?:https?:|data:image\/)/i.test(src)) return src;
+    const clean = src.replace(/^\.?\//, '');
+    if (clean.startsWith('team/') || clean.startsWith('assets/')) return assetURL(clean);
+    return assetURL('team/' + clean);
+  }
+
+  function normalizeMemberList(rawMembers, mediaMap) {
     if (!Array.isArray(rawMembers)) return;
     const byId = new Map(state.members.map(m => [m.id, m]));
     for (const m of rawMembers) {
       if (!m || m.visible === false) continue;
-      const en = String(m.name?.en || '').trim();
-      const th = String(m.name?.th || '').trim();
-      // Only include real full names (at least 2 words in EN) for academic DB author search
-      if (en.split(/\s+/).length < 2) continue;
+      const en = String(m.name?.en || m.en || '').trim();
+      const th = String(m.name?.th || m.th || '').trim();
+      // Keep members with full EN name OR valid TH name (supports newly added Thai/EN students & researchers!)
+      if (en.split(/\s+/).length < 2 && !th) continue;
+      const id = String(m.id || (en || th).toLowerCase().replace(/[^a-z0-9\u0E00-\u0E7F]+/g, '-'));
       const tokens = new Set(
         [...en.toLowerCase().split(/\s+/), ...th.toLowerCase().split(/\s+/)]
-          .filter(s => s.length >= 3)
+          .filter(s => s.length >= 2)
       );
-      const existing = byId.get(m.id);
+      const existing = byId.get(id);
       const aliases = [...new Set([...(existing?.aliases || []), ...tokens])];
-      byId.set(m.id, { id: m.id, group: m.group || 'researcher', en, th, aliases });
+      const photo = resolveTeamPhoto(m.photo || m.image || m.avatar, mediaMap) || existing?.photo || '';
+      byId.set(id, {
+        id,
+        group: m.group || existing?.group || 'researcher',
+        en: en || existing?.en || th,
+        th: th || existing?.th || '',
+        academicTitle: (m.academicTitle && typeof m.academicTitle === 'object') ? m.academicTitle : existing?.academicTitle,
+        position: (m.position && typeof m.position === 'object') ? m.position : existing?.position,
+        affiliation: (m.affiliation && typeof m.affiliation === 'object') ? m.affiliation : existing?.affiliation,
+        expertise: (m.expertise && typeof m.expertise === 'object') ? m.expertise : existing?.expertise,
+        email: String(m.email || existing?.email || '').trim() || undefined,
+        photo: photo || undefined,
+        sourceUrl: String(m.sourceUrl || existing?.sourceUrl || '').trim() || undefined,
+        aliases,
+      });
     }
     state.members = [...byId.values()];
   }
@@ -278,7 +358,7 @@
       const teamRaw = document.getElementById('team-config')?.textContent;
       if (teamRaw) {
         const parsed = JSON.parse(teamRaw);
-        normalizeMemberList(parsed.members);
+        normalizeMemberList(parsed.members, parsed.media);
       }
       const snapRaw = document.getElementById('aclab-public-snapshot')?.textContent;
       if (snapRaw) {
@@ -287,7 +367,7 @@
           state.papers = snap.publication.content.papers;
         }
         if (Array.isArray(snap?.team?.content?.members)) {
-          normalizeMemberList(snap.team.content.members);
+          normalizeMemberList(snap.team.content.members, snap.team.content.media);
         }
       }
     } catch (_) {}
@@ -309,7 +389,7 @@
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (Array.isArray(data?.members)) {
-          normalizeMemberList(data.members);
+          normalizeMemberList(data.members, data.media);
           updateCounts();
         }
       })
@@ -328,7 +408,7 @@
       window.ACLabData.load('team')
         .then(data => {
           if (Array.isArray(data?.members)) {
-            normalizeMemberList(data.members);
+            normalizeMemberList(data.members, data.media);
             updateCounts();
           }
         })
@@ -344,7 +424,7 @@
         .then(r => (r.ok ? r.json() : null))
         .then(rows => {
           if (Array.isArray(rows) && rows.length) {
-            normalizeMemberList(rows.map(r => r?.profile).filter(Boolean));
+            normalizeMemberList(rows.map(r => (r?.profile ? { ...r.profile, id: r.profile.id || r.member_id } : null)).filter(Boolean));
             updateCounts();
           }
         })
@@ -835,16 +915,59 @@
       };
     }
 
-    if (/หัวหน้าแล็บ|หัวหน้าทีม|ทีมวิจัย|สมาชิก.*ใคร|who leads|principal investigator|\bteam\b/i.test(q) && !/เปเปอร์|วิจัย|doi|paper|publication/i.test(q)) {
-      const names = state.members.map((m, i) => `${i + 1}. ${m.th ? `${m.th} (${m.en})` : m.en}`).join('\n');
+    if (/หัวหน้าแล็บ|หัวหน้าทีม|ทีมวิจัย|สมาชิก.*ใคร|คนในแล็บ|คนในเเลป|who leads|principal investigator|\bteam\b|\bmember/i.test(q) && !/เปเปอร์|วิจัย|doi|paper|publication/i.test(q)) {
+      const mentionedMembers = detectMentionedMembers(query);
+      const cards = mentionedMembers.length ? mentionedMembers.slice(0, 6) : state.members.slice(0, 6);
+      const teamHref = assetURL(rLang === 'th' ? 'th/team/' : 'en/team/');
       return {
         answer: rLang === 'th'
-          ? `รายชื่อนักวิจัยของ The AC Lab ที่น้อง Genomeดึงไปค้นหางานวิจัย + DOI ได้ทั้งหมด (${state.members.length} ท่าน):\n${names}\n\nลองพิมพ์ชื่อท่านใดท่านหนึ่งเพื่อค้นเปเปอร์จริงพร้อม DOI ได้เลยค่ะ!`
-          : `Here are the ${state.members.length} AC Lab researchers indexed for live DOI paper search:\n${names}\n\nAsk for any researcher's name to pull their real publications and DOIs!`,
+          ? `นี่คือสมาชิกของทีมวิจัย The AC Lab (${state.members.length} ท่าน) ค่ะ สามารถกดดูโปรไฟล์หรือค้นหางานวิจัยพร้อม DOI จากการ์ดด้านล่างได้เลยนะคะ!`
+          : `Here are the researchers from The AC Lab (${state.members.length} members indexed). Click any card below to view their profile or pull live publications & DOIs!`,
         papers: [],
+        memberCards: cards,
+        suggestedLinks: [{ label: rLang === 'th' ? 'เปิดหน้าทีมวิจัยทั้งหมด' : 'View Full Team Page', url: teamHref }],
         followUpQuestions: L.quickPrompts.slice(0, 3),
         source: 'live',
       };
+    }
+
+    // 1.4 Client-side fallback Wikimedia image lookup if user explicitly asks for images
+    if (/ขอรูป|ขอภาพ|ดูรูป|ดูภาพ|แสดงรูป|แสดงภาพ|image|photo|picture|diagram/i.test(q)) {
+      const topic = extractTopicKeywords(query, detectMentionedMembers(query)) || 'Chloroplast genome';
+      try {
+        const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(topic)}&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=680&format=json&origin=*`;
+        const res = await fetch(wmUrl, { signal: AbortSignal.timeout(5000) });
+        if (res.ok) {
+          const data = await res.json();
+          const mediaItems = Object.values(data?.query?.pages || [])
+            .map(p => {
+              const info = p?.imageinfo?.[0];
+              const url = info?.thumburl || info?.url || '';
+              if (!url || !/^image\/(jpeg|png|webp|svg\+xml)$/i.test(info?.mime || '')) return null;
+              return {
+                url,
+                title: String(p.title || topic).replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/_/g, ' ').slice(0, 80),
+                caption: topic,
+                sourceLabel: 'Wikimedia Commons',
+                sourceUrl: info?.descriptionurl || url,
+                kind: 'science',
+              };
+            })
+            .filter(Boolean)
+            .slice(0, 3);
+          if (mediaItems.length) {
+            return {
+              answer: rLang === 'th'
+                ? `น้อง Genome หาภาพประกอบที่เกี่ยวข้องกับ "${topic}" มาให้แล้วค่ะ กดที่รูปเพื่อขยายดูภาพเต็มได้เลยนะคะ!`
+                : `Here are verified visuals related to "${topic}". Click any image to view it full-size!`,
+              papers: [],
+              mediaItems,
+              followUpQuestions: L.quickPrompts.slice(0, 2),
+              source: 'live',
+            };
+          }
+        }
+      } catch (_) {}
     }
 
     // 1.5 General knowledge / science definition questions ("chloroplast genome คือไร" etc.)
@@ -864,10 +987,20 @@
       const clone = mainEl.cloneNode(true);
       clone.querySelectorAll('script, style, svg, #nong-genome-bar, #nong-genome-fab, #nong-genome-drawer, .ng-welcome-stage').forEach(n => n.remove());
       const excerpt = (clone.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1800);
-      const links = [...document.querySelectorAll('header nav a[href], .desktop-nav a[href]')]
-        .map(a => ({ label: (a.textContent || '').trim(), href: a.getAttribute('href') || '' }))
-        .filter(x => x.label && x.href)
-        .slice(0, 16);
+      const seenHref = new Set();
+      const links = [...document.querySelectorAll('header nav a[href], .desktop-nav a[href], .reward-menu a[href], footer a[href]')]
+        .map(a => {
+          const label = (a.textContent || '').trim();
+          let href = a.getAttribute('href') || '';
+          try { href = new URL(href, location.href).href; } catch (_) {}
+          return { label, href };
+        })
+        .filter(x => {
+          if (!x.label || !x.href || seenHref.has(x.href)) return false;
+          seenHref.add(x.href);
+          return true;
+        })
+        .slice(0, 22);
       return { title, description, excerpt, links };
     } catch (_) {
       return null;
@@ -896,7 +1029,12 @@
             pageSnapshot: captureCurrentPageSnapshot(),
             history: state.history.slice(-8),
             catalog: compactCatalog,
-            members: state.members.map(m => ({ id: m.id, en: m.en, th: m.th, group: m.group })),
+            members: state.members.map(m => ({
+              id: m.id, en: m.en, th: m.th, group: m.group,
+              academicTitle: m.academicTitle, position: m.position,
+              affiliation: m.affiliation, expertise: m.expertise,
+              email: m.email, photo: m.photo, sourceUrl: m.sourceUrl,
+            })),
           }),
         });
         if (!res.ok) {
@@ -927,6 +1065,10 @@
         return {
           answer: data.answer,
           papers: mergePapers(matchedLocal, externalPapers),
+          memberCards: Array.isArray(data.memberCards) ? data.memberCards : [],
+          mediaItems: Array.isArray(data.mediaItems) ? data.mediaItems : [],
+          suggestedLinks: Array.isArray(data.suggestedLinks) ? data.suggestedLinks : [],
+          infoCards: Array.isArray(data.infoCards) ? data.infoCards : [],
           authorStats: Array.isArray(data.authorStats) ? data.authorStats : [],
           webSources: Array.isArray(data.webSources) ? data.webSources : [],
           followUpQuestions: Array.isArray(data.followUpQuestions) ? data.followUpQuestions.slice(0, 3) : [],
@@ -961,9 +1103,227 @@
     location.assign(dest);
   }
 
+  function openLightbox(item) {
+    if (!item?.url) return;
+    const prev = document.getElementById('ng-lightbox');
+    if (prev) prev.remove();
+
+    const lb = el('div', 'ng-lightbox');
+    lb.id = 'ng-lightbox';
+    lb.setAttribute('role', 'dialog');
+    lb.setAttribute('aria-modal', 'true');
+
+    const inner = el('div', 'ng-lightbox-inner');
+    const closeBtn = el('button', 'ng-lightbox-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', t().close);
+    closeBtn.addEventListener('click', () => lb.remove());
+
+    const img = el('img', 'ng-lightbox-img');
+    img.src = item.url;
+    img.alt = item.title || '';
+
+    const foot = el('div', 'ng-lightbox-foot');
+    const copyBox = el('div', 'ng-lightbox-copy');
+    if (item.title) copyBox.append(el('strong', '', item.title));
+    if (item.caption) copyBox.append(el('span', '', item.caption));
+    foot.append(copyBox);
+
+    if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) {
+      const link = el('a', 'ng-paper-btn is-primary', (item.sourceLabel || 'Source') + ' ↗');
+      link.href = item.sourceUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      foot.append(link);
+    }
+
+    inner.append(closeBtn, img, foot);
+    lb.append(inner);
+    lb.addEventListener('click', e => { if (e.target === lb) lb.remove(); });
+    document.body.append(lb);
+  }
+
+  function buildMemberCard(m) {
+    const isTh = state.lang === 'th';
+    const card = el('div', 'ng-member-card');
+
+    const head = el('div', 'ng-member-head');
+    if (m.photo) {
+      const img = el('img', 'ng-member-photo');
+      img.src = m.photo;
+      img.alt = m.en || m.th || '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => {
+        const initials = (m.en || m.th || 'AC').split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase();
+        img.replaceWith(el('span', 'ng-member-monogram', initials));
+      }, { once: true });
+      head.append(img);
+    } else {
+      const initials = (m.en || m.th || 'AC').split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase();
+      head.append(el('span', 'ng-member-monogram', initials));
+    }
+
+    const info = el('div', 'ng-member-info');
+    const groupLabels = {
+      pi: isTh ? 'อาจารย์ / นักวิจัยหลัก' : 'Principal Investigator',
+      collaboration: isTh ? 'นักวิจัยร่วม' : 'Collaborator',
+      phd: isTh ? 'นักศึกษาปริญญาเอก' : 'Ph.D. Student',
+      master: isTh ? 'นักศึกษาปริญญาโท' : 'Master Student',
+      bachelor: isTh ? 'นักศึกษาปริญญาตรี' : 'Undergraduate',
+      internship: isTh ? 'นักศึกษาฝึกงาน' : 'Intern',
+      alumni: isTh ? 'ศิษย์เก่า' : 'Alumni',
+    };
+    const posText = (isTh ? (m.position?.th || m.position?.en) : (m.position?.en || m.position?.th)) || groupLabels[m.group] || (isTh ? 'สมาชิกแล็บ' : 'Lab Member');
+    info.append(el('span', 'ng-member-role', posText));
+
+    const acTitle = isTh ? (m.academicTitle?.th || m.academicTitle?.en || '') : (m.academicTitle?.en || m.academicTitle?.th || '');
+    const mainName = isTh ? (m.th || m.en) : (m.en || m.th);
+    const fullName = acTitle && !mainName.startsWith(acTitle) ? `${acTitle} ${mainName}` : mainName;
+    info.append(el('div', 'ng-member-name', fullName));
+    if (isTh && m.en && m.th && m.en !== m.th) {
+      info.append(el('div', 'ng-member-subname', m.en));
+    }
+
+    const aff = (isTh ? (m.affiliation?.th || m.affiliation?.en) : (m.affiliation?.en || m.affiliation?.th)) || '';
+    if (aff) info.append(el('div', 'ng-member-aff', aff.replace(/\n+/g, ' · ')));
+    head.append(info);
+    card.append(head);
+
+    const expList = isTh ? (m.expertise?.th || m.expertise?.en) : (m.expertise?.en || m.expertise?.th);
+    if (Array.isArray(expList) && expList.length) {
+      const tags = el('div', 'ng-member-tags');
+      for (const tag of expList.slice(0, 4)) tags.append(el('span', 'ng-member-tag', tag));
+      card.append(tags);
+    }
+
+    const actions = el('div', 'ng-paper-actions');
+    const searchBtn = el('button', 'ng-paper-btn is-primary', isTh ? 'ค้นงานวิจัย + DOI' : 'Find Papers + DOI');
+    searchBtn.type = 'button';
+    searchBtn.addEventListener('click', () => {
+      const ask = isTh ? `หางานวิจัยของ ${m.th || m.en} พร้อม DOI` : `Find publications by ${m.en || m.th} with DOIs`;
+      submitQuestion(ask);
+    });
+    actions.append(searchBtn);
+
+    const teamLink = el('a', 'ng-paper-btn', isTh ? 'ดูในหน้าทีม ↗' : 'Team Page ↗');
+    teamLink.href = assetURL((isTh ? 'th/team/' : 'en/team/') + (m.id ? `#member-${encodeURIComponent(m.id)}` : ''));
+    actions.append(teamLink);
+
+    if (m.email) {
+      const mail = el('a', 'ng-paper-btn', 'Email');
+      mail.href = 'mailto:' + m.email;
+      actions.append(mail);
+    }
+
+    card.append(actions);
+    return card;
+  }
+
+  function buildMediaGallery(items) {
+    const valid = items.filter(it => it?.url && /^https?:\/\//i.test(it.url));
+    if (!valid.length) return null;
+    const grid = el('div', 'ng-media-gallery' + (valid.length === 1 ? ' is-single' : ''));
+    for (const item of valid.slice(0, 4)) {
+      const card = el('figure', 'ng-media-card');
+      const imgWrap = el('button', 'ng-media-thumb-btn');
+      imgWrap.type = 'button';
+      imgWrap.setAttribute('aria-label', item.title || 'Preview image');
+
+      const img = el('img', 'ng-media-img');
+      img.src = item.url;
+      img.alt = item.title || '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => {
+        card.remove();
+        if (!grid.children.length) grid.remove();
+      }, { once: true });
+
+      imgWrap.append(img);
+      imgWrap.addEventListener('click', () => openLightbox(item));
+      card.append(imgWrap);
+
+      const cap = el('figcaption', 'ng-media-cap');
+      if (item.title) cap.append(el('div', 'ng-media-title', item.title));
+      const metaRow = el('div', 'ng-media-meta');
+      if (item.sourceLabel) metaRow.append(el('span', 'ng-media-src', item.sourceLabel));
+      if (item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl)) {
+        const a = el('a', 'ng-media-link', '↗');
+        a.href = item.sourceUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        metaRow.append(a);
+      }
+      if (metaRow.children.length) cap.append(metaRow);
+      card.append(cap);
+      grid.append(card);
+    }
+    return grid;
+  }
+
+  function buildInfoCard(cardData) {
+    const card = el('div', 'ng-info-card');
+    if (cardData.imageUrl && /^https?:\/\//i.test(cardData.imageUrl)) {
+      const img = el('img', 'ng-info-thumb');
+      img.src = cardData.imageUrl;
+      img.alt = cardData.title || '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => img.remove(), { once: true });
+      img.addEventListener('click', () => openLightbox({
+        url: cardData.imageUrl,
+        title: cardData.title,
+        caption: cardData.description || cardData.subtitle || '',
+        sourceLabel: cardData.badge || 'The AC Lab',
+        sourceUrl: cardData.url || '',
+      }));
+      card.append(img);
+    }
+    const body = el('div', 'ng-info-body');
+    if (cardData.badge) body.append(el('span', 'ng-info-badge', cardData.badge));
+    body.append(el('div', 'ng-info-title', cardData.title));
+    if (cardData.subtitle) body.append(el('div', 'ng-info-sub', cardData.subtitle));
+    if (cardData.description) body.append(el('div', 'ng-info-desc', cardData.description));
+    if (cardData.url && /^https?:\/\//i.test(cardData.url)) {
+      const a = el('a', 'ng-paper-btn is-primary', (cardData.linkLabel || (state.lang === 'th' ? 'เปิดดูเพิ่มเติม' : 'Open')) + ' ↗');
+      a.href = cardData.url;
+      if (!cardData.url.startsWith(location.origin)) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      const act = el('div', 'ng-paper-actions');
+      act.append(a);
+      body.append(act);
+    }
+    card.append(body);
+    return card;
+  }
+
   function buildPaperCard(paper) {
     const c = t();
     const card = el('div', 'ng-paper-card');
+    if (paper.imageUrl && /^https?:\/\//i.test(paper.imageUrl)) {
+      const figBtn = el('button', 'ng-paper-fig-wrap');
+      figBtn.type = 'button';
+      const figImg = el('img', 'ng-paper-fig');
+      figImg.src = paper.imageUrl;
+      figImg.alt = paper.title || '';
+      figImg.loading = 'lazy';
+      figImg.decoding = 'async';
+      figImg.referrerPolicy = 'no-referrer';
+      figImg.addEventListener('error', () => figBtn.remove(), { once: true });
+      figBtn.append(figImg);
+      figBtn.addEventListener('click', () => openLightbox({
+        url: paper.imageUrl,
+        title: paper.title,
+        caption: `${paper.journal || ''}${paper.year ? ` (${paper.year})` : ''}`,
+        sourceLabel: paper.journal || 'DOI',
+        sourceUrl: cleanDOI(paper.doi) ? 'https://doi.org/' + cleanDOI(paper.doi) : (paper.pdf || ''),
+      }));
+      card.append(figBtn);
+    }
     const meta = el('div', 'ng-paper-meta');
     if (paper.year) meta.append(el('span', 'ng-paper-year', String(paper.year)));
     if (paper.journal) meta.append(el('span', '', paper.journal));
@@ -1071,12 +1431,47 @@
       bubble.append(sList);
     }
 
+    if (Array.isArray(extra.memberCards) && extra.memberCards.length) {
+      const mList = el('div', 'ng-member-list');
+      for (const m of extra.memberCards) mList.append(buildMemberCard(m));
+      if (mList.children.length) bubble.append(mList);
+    }
+
+    if (Array.isArray(extra.mediaItems) && extra.mediaItems.length) {
+      const gallery = buildMediaGallery(extra.mediaItems);
+      if (gallery) bubble.append(gallery);
+    }
+
+    if (Array.isArray(extra.infoCards) && extra.infoCards.length) {
+      const iList = el('div', 'ng-info-list');
+      for (const cardData of extra.infoCards) {
+        if (cardData?.title) iList.append(buildInfoCard(cardData));
+      }
+      if (iList.children.length) bubble.append(iList);
+    }
+
     if (Array.isArray(extra.papers) && extra.papers.length) {
       const list = el('div', 'ng-paper-list');
       for (const paper of extra.papers) {
         list.append(buildPaperCard(paper));
       }
       if (list.children.length) bubble.append(list);
+    }
+
+    if (Array.isArray(extra.suggestedLinks) && extra.suggestedLinks.length) {
+      const navWrap = el('div', 'ng-nav-links');
+      for (const lk of extra.suggestedLinks) {
+        if (!lk?.label || !lk?.url) continue;
+        const a = el('a', 'ng-nav-link');
+        a.href = lk.url;
+        if (/^https?:\/\//i.test(lk.url) && !lk.url.startsWith(location.origin)) {
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+        }
+        a.append(el('span', 'ng-nav-link-label', lk.label), el('span', 'ng-nav-link-arrow', '↗'));
+        navWrap.append(a);
+      }
+      if (navWrap.children.length) bubble.append(navWrap);
     }
 
     if (Array.isArray(extra.webSources) && extra.webSources.length) {
@@ -1138,6 +1533,10 @@
     typingRow.remove();
     appendMessage('bot', reply.answer, {
       papers: reply.papers,
+      memberCards: reply.memberCards,
+      mediaItems: reply.mediaItems,
+      suggestedLinks: reply.suggestedLinks,
+      infoCards: reply.infoCards,
       authorStats: reply.authorStats,
       webSources: reply.webSources,
       followUpQuestions: reply.followUpQuestions,
