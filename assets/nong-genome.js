@@ -29,8 +29,8 @@
     logoLarge: assetURL('assets/nong-genome-logo.webp'),
     fallbackLogo: assetURL('assets/nong-genome-logo.png'),
     endpoint: window.ACLabSupabase?.url
-      ? window.ACLabSupabase.url.replace(/\/$/, '') + '/functions/v1/nong-genome'
-      : '',
+      ? window.ACLabSupabase.url.replace(/\/$/, '') + '/functions/v1/nong-genome-'
+      : 'https://nmzwvxdegtfartbhoixx.supabase.co/functions/v1/nong-genome-',
     anonKey: window.ACLabSupabase?.key || '',
     timeoutMs: 22000,
   };
@@ -162,7 +162,7 @@
       clear: 'ล้างบทสนทนา',
       close: 'ปิดหน้าต่าง',
       greeting: (p, m) =>
-        `สวัสดีครับ! ผมชื่อ "น้อง Genome" ผู้ช่วยค้นหางานวิจัยของ The AC Lab\nผมดึงรายชื่อนักวิจัยในแล็บทั้ง ${m} ท่านไปค้นหาเปเปอร์จริงพร้อม DOI สดๆ จากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังแล็บ (${p} เรื่อง) ได้ทันทีครับ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อวิจัยที่สนใจได้เลยครับ!`,
+        `สวัสดีค่ะ! น้องชื่อ "น้อง Genome" ผู้ช่วยค้นหางานวิจัยของ The AC Lab\nน้อง Genome ดึงรายชื่อนักวิจัยในแล็บทั้ง ${m} ท่านไปค้นหาเปเปอร์จริงพร้อม DOI สดๆ จากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังแล็บ (${p} เรื่อง) ได้ทันทีค่ะ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อวิจัยที่สนใจได้เลยค่ะ!`,
       jumpBtn: 'ดูบนหน้าเว็บ',
       doiBtn: 'เปิด DOI ↗',
       pdfBtn: 'PDF ↗',
@@ -556,7 +556,7 @@
       const liveCount = merged.filter(p => p.sourceTag !== 'lab').length;
       const doiCount = merged.filter(p => cleanDOI(p.doi)).length;
       const answer = rLang === 'th'
-        ? `น้อง Genomeดึงชื่อ ${whoNames} ไปค้นหางานวิจัย${topic ? ` (คำค้น: "${topic}")` : ''} พบทั้งหมด ${merged.length} เรื่อง (มี DOI ยืนยัน ${doiCount} เรื่อง${liveCount ? ` · ดึงสดจากฐานข้อมูลวิชาการ ${liveCount} เรื่อง` : ''}) ครับ:`
+        ? `น้อง Genome ดึงชื่อ ${whoNames} ไปค้นหางานวิจัย${topic ? ` (คำค้น: "${topic}")` : ''} พบทั้งหมด ${merged.length} เรื่อง (มี DOI ยืนยัน ${doiCount} เรื่อง${liveCount ? ` · ดึงสดจากฐานข้อมูลวิชาการ ${liveCount} เรื่อง` : ''}) ค่ะ:`
         : `I searched publications for ${whoNames}${topic ? ` (topic: "${topic}")` : ''} and found ${merged.length} real papers (${doiCount} with verified DOIs${liveCount ? `, including ${liveCount} live from OpenAlex/Crossref` : ''}):`;
 
       return {
@@ -571,7 +571,7 @@
 
     return {
       answer: rLang === 'th'
-        ? `น้อง Genomeลองค้นฐานข้อมูลวิชาการด้วยชื่อ ${whoNames} สำหรับ "${query}" แล้วแต่ยังไม่พบเรื่องที่ตรงเป๊ะครับ ลองระบุชื่อพืช/หัวข้อภาษาอังกฤษสั้นๆ หรือพิมพ์ชื่ออาจารย์ที่ต้องการค้นหาได้เลยครับ`
+        ? `น้อง Genomeลองค้นฐานข้อมูลวิชาการด้วยชื่อ ${whoNames} สำหรับ "${query}" แล้วแต่ยังไม่พบเรื่องที่ตรงเป๊ะค่ะ ลองระบุชื่อพืช/หัวข้อภาษาอังกฤษสั้นๆ หรือพิมพ์ชื่ออาจารย์ที่ต้องการค้นหาได้เลยค่ะ`
         : `I searched academic databases for ${whoNames} on "${query}" but didn't find an exact match. Try a broader plant/topic keyword or a specific researcher's name!`,
       papers: [],
       followUpQuestions: L.quickPrompts.slice(0, 3),
@@ -585,10 +585,10 @@
     const L = COPY[rLang] || COPY.th;
 
     // 1. Conversational & Open Inquiry Intents
-    if (/^(?:สอบถาม|สแบถาม|ขอสอบถาม|ขอถาม|อยากถาม|ถามหน่อย|ปรึกษา|มีคำถาม|ทักทาย|สวัสดี|หวัดดี|ดีครับ|ดีค่ะ|เทส|test|hello|hi|hey|ask|question)[\s!?.ๆครับค่ะ]*$/i.test(q)) {
+    if (/^(?:สอบถาม|สแบถาม|ขอสอบถาม|ขอถาม|อยากถาม|ถามหน่อย|ปรึกษา|มีคำถาม|ทักทาย|สวัสดี|หวัดดี|ดีค่ะ|ดีค่ะ|เทส|test|hello|hi|hey|ask|question)[\s!?.ๆค่ะค่ะ]*$/i.test(q)) {
       return {
         answer: rLang === 'th'
-          ? `ยินดีเลยครับ! อยากสอบถามเรื่องอะไรพิมพ์มาได้เลยครับ น้อง Genomeช่วยได้ทั้ง:\n• ดึงชื่อนักวิจัยในแล็บ (${state.members.length} ท่าน) ไปค้นหางานวิจัยจริงพร้อม DOI สดจาก OpenAlex / Crossref\n• สรุปเปเปอร์ คัดลอกอ้างอิง APA และเปิดลิงก์ DOI / PDF\n• แนะนำข้อมูลแล็บ แนวทางวิจัย 3 ด้าน ทีมอาจารย์ และช่องทางติดต่อ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อที่อยากค้นหาได้เลยครับ!`
+          ? `ยินดีเลยค่ะ! อยากสอบถามเรื่องอะไรพิมพ์มาได้เลยค่ะ น้อง Genomeช่วยได้ทั้ง:\n• ดึงชื่อนักวิจัยในแล็บ (${state.members.length} ท่าน) ไปค้นหางานวิจัยจริงพร้อม DOI สดจาก OpenAlex / Crossref\n• สรุปเปเปอร์ คัดลอกอ้างอิง APA และเปิดลิงก์ DOI / PDF\n• แนะนำข้อมูลแล็บ แนวทางวิจัย 3 ด้าน ทีมอาจารย์ และช่องทางติดต่อ\n\nลองพิมพ์ชื่ออาจารย์หรือหัวข้อที่อยากค้นหาได้เลยค่ะ!`
           : `Of course! Ask me anything — I can search real peer-reviewed publications and DOIs across all ${state.members.length} AC Lab researchers live on OpenAlex & Crossref, or answer questions about our lab, team, and contact details.`,
         papers: [],
         followUpQuestions: L.quickPrompts.slice(0, 3),
@@ -599,7 +599,7 @@
     if (/ทำอ[ะั]?พ?ไร|ทำไรได้|ช่วยอ[ะั]?พ?ไร|ช่วยไร|สามารถทำ|คือใคร|แนะนำตัว|what can you do|who are you|help me/i.test(q) && !/(?:แล็บ|แลป|เเล็บ|เเลป)/i.test(q)) {
       return {
         answer: rLang === 'th'
-          ? `ผมคือ "น้อง Genome" ผู้ช่วย AI ของ The AC Lab มหาวิทยาลัยขอนแก่นครับ\n\nสิ่งที่ทำได้ตอนนี้:\n• ดึงชื่อนักวิจัยในแล็บทั้ง ${state.members.length} ท่านไปค้นหางานวิจัยจริง + DOI สดจากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังเว็บแล็บ\n• เปิด DOI / PDF และคัดลอก DOI หรืออ้างอิง APA ได้ในคลิกเดียว\n• ให้ข้อมูลแนวทางวิจัยของแล็บ ทีมอาจารย์ และช่องทางติดต่อ`
+          ? `น้องชื่อ "น้อง Genome" ผู้ช่วย AI ของ The AC Lab มหาวิทยาลัยขอนแก่นค่ะ\n\nสิ่งที่ทำได้ตอนนี้:\n• ดึงชื่อนักวิจัยในแล็บทั้ง ${state.members.length} ท่านไปค้นหางานวิจัยจริง + DOI สดจากฐานข้อมูลวิชาการ (OpenAlex / Crossref) และคลังเว็บแล็บ\n• เปิด DOI / PDF และคัดลอก DOI หรืออ้างอิง APA ได้ในคลิกเดียว\n• ให้ข้อมูลแนวทางวิจัยของแล็บ ทีมอาจารย์ และช่องทางติดต่อ`
           : `I'm Nong Genome, The AC Lab's AI research assistant.\n\nI can:\n• Search real peer-reviewed papers & DOIs live from OpenAlex / Crossref using all ${state.members.length} AC Lab researchers' names\n• Open DOI / PDF links and copy APA citations or DOIs in one click\n• Share lab research areas, faculty roster and contact details`,
         papers: [],
         followUpQuestions: L.quickPrompts.slice(0, 3),
@@ -618,10 +618,10 @@
       };
     }
 
-    if (/เกี่ยวกับ(?:แล็บ|แลป|เเล็บ|เเลป)|(?:แล็บ|แลป|เเล็บ|เเลป).*ทำ|วิจัยด้านไหน|about the lab|what does.*lab do/i.test(q)) {
+    if (/เกี่ยวกับ(?:แล็บ|แลป|เเล็บ|เเลป)|(?:แล็บ|แลป|เเล็บ|เเลป).*(?:ทำ|ชื่อ)|ชื่อ(?:แล็บ|แลป|เเล็บ|เเลป)|วิจัยด้านไหน|about the lab|what does.*lab do|lab name/i.test(q)) {
       return {
         answer: rLang === 'th'
-          ? 'The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น) นำโดย ศ. ดร. อรุณรัตน์ ฉวีราช ดำเนินงานวิจัย 3 ด้านหลักครับ:\n1. จีโนมิกส์พืช (Plant Genomics) — จีโนมคลอโรพลาสต์, DNA barcode, วิวัฒนาการพืช\n2. พฤกษเคมี (Phytochemistry) — สารสกัดและสารออกฤทธิ์จากพืชธรรมชาติ\n3. ชีวการแพทย์ (Biomedical Research) — ฤทธิ์ต้านมะเร็ง, ภูมิคุ้มกัน, ความเป็นพิษ และกลไกระดับโมเลกุล\n\nลองกดค้นหางานวิจัยพร้อม DOI ของทีมแล็บด้านล่างได้เลยครับ!'
+          ? 'The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น) นำโดย ศ. ดร. อรุณรัตน์ ฉวีราช ดำเนินงานวิจัย 3 ด้านหลักค่ะ:\n1. จีโนมิกส์พืช (Plant Genomics) — จีโนมคลอโรพลาสต์, DNA barcode, วิวัฒนาการพืช\n2. พฤกษเคมี (Phytochemistry) — สารสกัดและสารออกฤทธิ์จากพืชธรรมชาติ\n3. ชีวการแพทย์ (Biomedical Research) — ฤทธิ์ต้านมะเร็ง, ภูมิคุ้มกัน, ความเป็นพิษ และกลไกระดับโมเลกุล\n\nลองกดค้นหางานวิจัยพร้อม DOI ของทีมแล็บด้านล่างได้เลยค่ะ!'
           : 'The AC Lab at Khon Kaen University (led by Prof. Dr. Arunrat Chaveerach) connects three core fields:\n1. Plant Genomics — chloroplast genomes, DNA barcoding & phylogenetics\n2. Phytochemistry — natural compounds & plant chemical profiling\n3. Biomedical Research — bioactivity, toxicity testing & molecular mechanisms.',
         papers: state.papers.slice(0, 3).map(p => ({ ...p, sourceTag: 'lab' })),
         followUpQuestions: L.quickPrompts.slice(0, 3),
@@ -633,7 +633,7 @@
       const names = state.members.map((m, i) => `${i + 1}. ${m.th ? `${m.th} (${m.en})` : m.en}`).join('\n');
       return {
         answer: rLang === 'th'
-          ? `รายชื่อนักวิจัยของ The AC Lab ที่น้อง Genomeดึงไปค้นหางานวิจัย + DOI ได้ทั้งหมด (${state.members.length} ท่าน):\n${names}\n\nลองพิมพ์ชื่อท่านใดท่านหนึ่งเพื่อค้นเปเปอร์จริงพร้อม DOI ได้เลยครับ!`
+          ? `รายชื่อนักวิจัยของ The AC Lab ที่น้อง Genomeดึงไปค้นหางานวิจัย + DOI ได้ทั้งหมด (${state.members.length} ท่าน):\n${names}\n\nลองพิมพ์ชื่อท่านใดท่านหนึ่งเพื่อค้นเปเปอร์จริงพร้อม DOI ได้เลยค่ะ!`
           : `Here are the ${state.members.length} AC Lab researchers indexed for live DOI paper search:\n${names}\n\nAsk for any researcher's name to pull their real publications and DOIs!`,
         papers: [],
         followUpQuestions: L.quickPrompts.slice(0, 3),
@@ -654,16 +654,11 @@
         year: p.year, doi: p.doi, topics: p.topics,
         summary_th: p.summary?.th || '', summary_en: p.summary?.en || '',
       }));
-      const headers = { 'Content-Type': 'application/json' };
-      if (cfg.anonKey) {
-        headers.apikey = cfg.anonKey;
-        if (cfg.anonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + cfg.anonKey;
-      }
-
+      // Use CORS-safelisted text/plain JSON body (zero OPTIONS preflight!)
       try {
         const res = await fetch(cfg.endpoint, {
           method: 'POST',
-          headers,
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           signal: AbortSignal.timeout(cfg.timeoutMs),
           body: JSON.stringify({
             question,

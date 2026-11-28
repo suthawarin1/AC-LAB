@@ -1,26 +1,45 @@
 /* ==========================================================================
-   The AC Lab — The Team Page Redesign (Minimalist Academic Ranking Theme)
-   Faculty & Principal Investigators lead the apex; clean hierarchical tiers.
+   The AC Lab — The Team Page Editorial Redesign (Minimalist Academic Ranking)
+   Clean luxury botanical-emerald & ivory aesthetic, zero mobile overflow.
    ========================================================================== */
 
 :root {
   --t800: #005b50;
   --t900: #043b34;
+  --t950: #022a25;
   --gold: #9a7438;
-  --gold-soft: #f7f1e3;
-  --gold-line: #e2d2b0;
-  --gold-ink: #6e501f;
-  --surface: #ffffff;
-  --surface-tint: #f3f8f6;
+  --gold-bright: #c59b52;
+  --gold-soft: #f9f4e8;
+  --gold-line: #e4d5b7;
+  --gold-ink: #6b4e1e;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-card: 0 10px 28px -18px rgba(7, 63, 54, 0.14);
-  --shadow-hover: 0 24px 48px -22px rgba(7, 63, 54, 0.22);
-  --shadow-apex: 0 24px 56px -24px rgba(7, 63, 54, 0.18);
+  --shadow-card: 0 12px 32px -22px rgba(4, 59, 52, 0.16);
+  --shadow-hover: 0 24px 52px -24px rgba(4, 59, 52, 0.24);
+  --shadow-apex: 0 28px 64px -28px rgba(4, 59, 52, 0.26);
 }
 
-/* ---------- Header & Navigation Refinement ---------- */
+/* ---------- Strict Zero-Horizontal-Overflow Guard (Mobile & Desktop) ---------- */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+main,
+.directory,
+.people-section,
+.people-toolbar,
+.toolbar-inner,
+.bento-grid,
+.person-card,
+.person-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ---------- Header Refinement ---------- */
 .site-header {
-  background: rgba(252, 253, 251, 0.9);
+  background: rgba(252, 253, 251, 0.92);
   backdrop-filter: blur(18px) saturate(1.35);
   -webkit-backdrop-filter: blur(18px) saturate(1.35);
   border-bottom: 1px solid rgba(220, 230, 226, 0.85);
@@ -52,22 +71,22 @@
   box-shadow: 0 2px 8px rgba(0, 89, 79, 0.12);
 }
 
-/* ---------- Hero Refinement ---------- */
+/* ---------- Hero Section ---------- */
 .hero {
-  min-height: 560px;
-  height: clamp(560px, 78svh, 760px);
-  background: var(--t900);
+  min-height: 520px;
+  height: clamp(520px, 74svh, 720px);
+  background: var(--t950);
 }
 
 .hero-shade {
   background:
-    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(0, 121, 107, 0.24), rgba(3, 38, 34, 0.72) 78%),
-    linear-gradient(180deg, rgba(2, 36, 32, 0.56) 0%, rgba(3, 44, 38, 0.68) 46%, rgba(2, 30, 26, 0.88) 100%);
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(0, 121, 107, 0.22), rgba(2, 34, 30, 0.78) 78%),
+    linear-gradient(180deg, rgba(2, 34, 30, 0.56) 0%, rgba(3, 44, 38, 0.72) 48%, rgba(2, 28, 24, 0.9) 100%);
 }
 
 .hero .eyebrow {
   display: inline-flex;
-  padding: 7px 18px;
+  padding: 6px 16px;
   border-radius: 999px;
   background: rgba(224, 242, 241, 0.1);
   border: 1px solid rgba(224, 242, 241, 0.22);
@@ -75,20 +94,15 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
-.hero h1 {
-  text-shadow: 0 14px 40px rgba(0, 24, 20, 0.3);
-}
-
 .hero-link {
-  padding: 13px 24px;
+  padding: 12px 24px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.36);
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  gap: 14px;
+  gap: 12px;
   font-weight: 500;
-  transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s var(--ease-out);
+  transition: background 0.25s, color 0.25s, transform 0.25s var(--ease-out);
 }
 
 .hero-link:hover {
@@ -98,25 +112,40 @@
   transform: translateY(-2px);
 }
 
-/* ---------- Sticky Toolbar & Pill Navigation ---------- */
+/* ---------- Sticky Toolbar (Never Overflows Mobile) ---------- */
 .people-toolbar {
-  background: rgba(248, 250, 247, 0.92);
+  background: rgba(252, 253, 251, 0.94);
   backdrop-filter: blur(18px) saturate(1.3);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
   border-bottom: 1px solid var(--line);
 }
 
 .toolbar-inner {
-  min-height: 70px;
+  min-height: 66px;
+  width: min(1380px, calc(100% - 48px));
+  gap: 14px;
 }
 
 .section-nav {
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  min-width: 0;
+  padding-block: 4px;
+}
+
+.section-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .section-nav a {
-  padding: 8px 14px;
-  min-height: 38px;
+  flex: none;
+  padding: 7px 13px;
+  min-height: 34px;
   border-radius: 999px;
   border: 1px solid transparent;
   font-size: 12px;
@@ -130,30 +159,21 @@
   background: #ffffff;
   border-color: var(--line);
   color: var(--t700);
-  box-shadow: 0 4px 12px -8px rgba(7, 63, 54, 0.2);
 }
 
 .section-nav a[data-group-link="pi"] {
   color: var(--gold-ink);
-  background: rgba(247, 241, 227, 0.7);
-  border-color: rgba(226, 210, 176, 0.7);
-}
-
-.section-nav a[data-group-link="pi"]:hover,
-.section-nav a[data-group-link="pi"].is-active {
   background: var(--gold-soft);
   border-color: var(--gold-line);
-  color: var(--gold-ink);
 }
 
 .section-nav .count {
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: rgba(0, 121, 107, 0.08);
   color: var(--t700);
   font-size: 10px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 
 .section-nav a[data-group-link="pi"] .count {
@@ -167,78 +187,58 @@
   background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 999px;
-  max-width: 310px;
+  max-width: 280px;
+  min-width: 0;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .search-field:focus-within {
-  border-color: var(--t400);
-  box-shadow: 0 0 0 3px rgba(38, 166, 154, 0.14);
+  border-color: var(--t500);
+  box-shadow: 0 0 0 3px rgba(0, 150, 136, 0.12);
 }
 
 .search-field input {
-  padding: 9px 0;
+  padding: 8px 0;
   font-size: 12.5px;
 }
 
-/* ---------- Academic Hierarchy Overview Banner ---------- */
+/* ---------- Directory Surface & Hierarchy Overview Strip ---------- */
 .directory {
-  padding: 58px 0 96px;
+  padding: 56px 0 96px;
   background:
-    radial-gradient(ellipse 70% 35% at 50% 0%, rgba(224, 242, 241, 0.45), transparent 65%),
-    var(--paper);
+    radial-gradient(ellipse 80% 30% at 50% 0%, rgba(224, 242, 241, 0.5), transparent 60%),
+    #f9fbf9;
 }
 
 .ranking-overview {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 58px;
+  margin-bottom: 60px;
 }
 
 .rank-tier-pill {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   padding: 16px 18px;
   border-radius: 18px;
   background: #ffffff;
   border: 1px solid var(--line);
-  transition: transform 0.28s var(--ease-out), border-color 0.25s, box-shadow 0.28s;
-  position: relative;
-  overflow: hidden;
-}
-
-.rank-tier-pill::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2.5px;
-  background: var(--t300);
-  opacity: 0.45;
-  transition: opacity 0.25s;
+  transition: transform 0.25s var(--ease-out), border-color 0.2s, box-shadow 0.25s;
 }
 
 .rank-tier-pill.tier-apex {
-  background: linear-gradient(155deg, #fffdf9 0%, #f6f3ea 100%);
-  border-color: var(--gold-line);
-}
-
-.rank-tier-pill.tier-apex::before {
-  background: linear-gradient(90deg, var(--gold), var(--t600));
-  opacity: 1;
+  background: linear-gradient(145deg, #064e44 0%, #006d5f 100%);
+  border-color: #064e44;
+  color: #ffffff;
+  box-shadow: 0 14px 32px -18px rgba(4, 59, 52, 0.48);
 }
 
 .rank-tier-pill:hover {
   transform: translateY(-3px);
-  border-color: var(--t300);
   box-shadow: var(--shadow-card);
-}
-
-.rank-tier-pill.tier-apex:hover {
-  border-color: var(--gold);
+  border-color: var(--t300);
 }
 
 .rank-tier-top {
@@ -257,7 +257,7 @@
 }
 
 .rank-tier-pill.tier-apex .rank-tier-code {
-  color: var(--gold-ink);
+  color: #ebd6a7;
 }
 
 .rank-tier-count {
@@ -268,27 +268,40 @@
   font-variant-numeric: tabular-nums;
 }
 
+.rank-tier-pill.tier-apex .rank-tier-count {
+  color: #ffffff;
+}
+
 .rank-tier-label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
   color: var(--ink);
   line-height: 1.35;
+}
+
+.rank-tier-pill.tier-apex .rank-tier-label {
+  color: #ffffff;
 }
 
 .rank-tier-sub {
   font-size: 11px;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.4;
+}
+
+.rank-tier-pill.tier-apex .rank-tier-sub {
+  color: rgba(224, 242, 241, 0.8);
 }
 
 /* ---------- Section Headings ---------- */
 .people-section {
   margin-bottom: 84px;
+  scroll-margin-top: 170px;
 }
 
 .section-heading {
-  margin-bottom: 30px;
-  padding-bottom: 22px;
+  margin-bottom: 32px;
+  padding-bottom: 20px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -302,37 +315,16 @@
 }
 
 #pi .section-number {
-  background: var(--gold-soft);
-  border-color: var(--gold-line);
-  color: var(--gold-ink);
+  background: var(--t900);
+  border-color: var(--t900);
+  color: #f3dfb0;
 }
 
 #pi .eyebrow {
-  color: var(--gold-ink);
+  color: var(--t800);
 }
 
-.tier-rank-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--t50);
-  color: var(--t700);
-  font-size: 9.5px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-#pi .tier-rank-note {
-  background: var(--gold-soft);
-  color: var(--gold-ink);
-  border: 1px solid var(--gold-line);
-}
-
-/* ---------- Base Ranked Person Card ---------- */
+/* ---------- Shared Card Reset & Refinement ---------- */
 .bento-grid {
   gap: 20px;
 }
@@ -340,51 +332,35 @@
 .person-card {
   grid-column: span 4;
   background: #ffffff;
-  border: 1px solid var(--line);
+  border: 1px solid #dde8e4;
   border-radius: 24px;
   box-shadow: var(--shadow-card);
+  overflow: hidden;
   transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), border-color 0.25s;
 }
 
 .person-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-4px);
   box-shadow: var(--shadow-hover);
   border-color: var(--t300);
 }
 
-/* Rank Badge inside Card */
+/* Single Clean Rank Pill — Zero visual clutter */
 .rank-badge {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   align-self: flex-start;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  background: var(--t50);
-  color: var(--t700);
-  border: 1px solid rgba(178, 223, 219, 0.8);
-  margin-bottom: 14px;
-}
-
-.rank-badge .rank-num {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
-}
-
-.rank-badge.is-gold {
-  background: linear-gradient(135deg, #fbf6ea 0%, #f3e8cf 100%);
-  color: var(--gold-ink);
-  border-color: var(--gold-line);
-}
-
-.rank-badge.is-faculty {
-  background: linear-gradient(135deg, #ebf6f3 0%, #dff0ec 100%);
+  background: #eff7f5;
   color: var(--t800);
-  border-color: var(--t200);
+  border: 1px solid #d4e8e2;
+  margin-bottom: 12px;
 }
 
 .rank-badge .rank-dot {
@@ -394,109 +370,87 @@
   background: currentColor;
 }
 
-/* Portrait Refinement */
-.person-card .portrait {
-  width: 152px;
-  height: 152px;
-  min-height: 152px;
-  border: 5px solid #eff6f2;
-  box-shadow: 0 0 0 1px #d7e6df, 0 12px 24px -14px rgba(7, 63, 54, 0.22);
-  margin: 28px auto 0;
+.rank-badge .rank-num {
+  font-variant-numeric: tabular-nums;
 }
 
-.person-card .portrait img {
-  filter: grayscale(0.08);
-  transition: filter 0.35s, transform 0.55s var(--ease-out);
+.rank-badge.is-gold {
+  background: linear-gradient(135deg, #fdf8ec 0%, #f5ead0 100%);
+  color: var(--gold-ink);
+  border-color: var(--gold-line);
 }
 
-.person-card:hover .portrait img {
-  filter: grayscale(0);
-}
-
-.person-card .portrait.placeholder {
-  background: linear-gradient(145deg, #e5f3ee 0%, #cde7df 100%);
-}
-
-.person-card .initials {
-  font-family: var(--serif);
-  font-size: 40px;
-  font-weight: 400;
-  color: var(--t700);
-  letter-spacing: -0.02em;
-}
-
-.person-card .photo-pending {
+/* Hide redundant micro role text on ranked faculty cards where rank badge + academic title already communicate cleanly */
+.person-card.rank-apex .person-role,
+.person-card.rank-faculty .person-role,
+.person-card.rank-apex .apex-crown-label {
   display: none;
 }
 
-/* ---------- TIER 1 APEX: #01 Lead PI Spotlight (Full-Width Prestige Card) ---------- */
+/* ---------- TIER 1 APEX: #01 Lead PI — Deep Emerald & Ivory Editorial Card ---------- */
 .person-card.rank-apex {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 330px 1fr;
   min-height: 360px;
-  background:
-    radial-gradient(ellipse 60% 80% at 14% 50%, rgba(224, 242, 241, 0.72), transparent 72%),
-    linear-gradient(135deg, #ffffff 0%, #f6fbf8 60%, #faf6ec 100%);
-  border: 1px solid var(--gold-line);
+  border: 1px solid #c9ded7;
+  background: #ffffff;
   box-shadow: var(--shadow-apex);
   position: relative;
 }
 
-.person-card.rank-apex::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3.5px;
-  background: linear-gradient(90deg, var(--gold) 0%, #c8a45d 32%, var(--t600) 70%, var(--t200) 100%);
-}
-
-.person-card.rank-apex:hover {
-  border-color: var(--gold);
-  box-shadow: 0 30px 64px -26px rgba(7, 63, 54, 0.24);
-}
-
 .person-card.rank-apex .portrait-col {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 36px 28px;
-  border-right: 1px solid rgba(220, 230, 226, 0.7);
-  gap: 16px;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(128, 203, 196, 0.24), transparent 55%),
+    linear-gradient(155deg, #043b34 0%, #00665a 62%, #0a7d70 100%);
+  overflow: hidden;
+}
+
+.person-card.rank-apex .portrait-col::after {
+  content: "01";
+  position: absolute;
+  right: 18px;
+  bottom: 6px;
+  font-family: var(--serif);
+  font-size: 96px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
 }
 
 .person-card.rank-apex .portrait {
-  width: 214px;
-  height: 214px;
-  min-height: 214px;
+  width: 210px;
+  height: 236px;
+  min-height: 236px;
+  aspect-ratio: auto;
+  border-radius: 22px;
   margin: 0;
-  border: 7px solid #ffffff;
-  box-shadow:
-    0 0 0 2px rgba(154, 116, 56, 0.42),
-    0 0 0 7px rgba(247, 241, 227, 0.7),
-    0 22px 42px -18px rgba(7, 63, 54, 0.26);
+  border: 4px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, #f4f8f6 0%, #e4efeb 100%);
+  box-shadow: 0 22px 44px -16px rgba(2, 26, 23, 0.55);
 }
 
-.apex-crown-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 13px;
-  border-radius: 999px;
-  background: var(--gold-soft);
-  border: 1px solid var(--gold-line);
-  color: var(--gold-ink);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.person-card.rank-apex .portrait::after {
+  border-radius: 22px;
+  background: linear-gradient(180deg, transparent 70%, rgba(4, 59, 52, 0.14));
+}
+
+.person-card.rank-apex .portrait img {
+  filter: none;
+  object-position: 50% 18%;
 }
 
 .person-card.rank-apex .person-body {
-  padding: 36px 40px 32px;
+  padding: 38px 42px 32px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(160deg, #ffffff 72%, #f6fbf9 100%);
 }
 
 .person-card.rank-apex .person-name {
@@ -504,12 +458,13 @@
   font-size: clamp(28px, 2.8vw, 38px);
   font-weight: 400;
   letter-spacing: -0.03em;
-  line-height: 1.2;
+  line-height: 1.18;
+  color: var(--t950);
   margin-bottom: 6px;
 }
 
 html[lang=th] .person-card.rank-apex .person-name {
-  font-size: clamp(26px, 2.5vw, 34px);
+  font-size: clamp(25px, 2.5vw, 34px);
   line-height: 1.4;
 }
 
@@ -519,63 +474,51 @@ html[lang=th] .person-card.rank-apex .person-name {
   color: var(--t700);
 }
 
-.person-card.rank-apex .expertise {
-  margin: 20px 0 18px;
-  gap: 7px;
-}
-
-.person-card.rank-apex .expertise span {
-  padding: 5px 11px;
-  font-size: 11px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  border-color: #cfe0d8;
-  color: var(--ink);
-}
-
 .person-card.rank-apex .affiliation {
   font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
   padding-bottom: 18px;
 }
 
-/* ---------- TIER 1 EXECUTIVE FACULTY CARDS (Co-PIs directly beneath Lead PI) ---------- */
+/* ---------- TIER 1 EXECUTIVE FACULTY CARDS (#02 & #03 Co-PIs) ---------- */
 .person-card.rank-faculty {
   grid-column: span 6;
   display: grid;
-  grid-template-columns: 200px 1fr;
-  min-height: 290px;
-  background: linear-gradient(150deg, #ffffff 0%, #f5faf7 100%);
-  border-color: #d2e4dc;
-  position: relative;
-}
-
-.person-card.rank-faculty::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2.5px;
-  background: linear-gradient(90deg, var(--t600), var(--t200));
+  grid-template-columns: 190px 1fr;
+  min-height: 270px;
+  background: #ffffff;
+  border-color: #d5e4de;
 }
 
 .person-card.rank-faculty .portrait-col {
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 20px;
-  border-right: 1px solid rgba(220, 230, 226, 0.65);
-  gap: 10px;
+  padding: 24px 18px;
+  background: linear-gradient(160deg, #eaf5f2 0%, #dceee8 100%);
+  border-right: 1px solid #d5e4de;
 }
 
 .person-card.rank-faculty .portrait {
-  width: 148px;
-  height: 148px;
-  min-height: 148px;
+  width: 142px;
+  height: 162px;
+  min-height: 162px;
+  aspect-ratio: auto;
+  border-radius: 18px;
   margin: 0;
-  border: 6px solid #ffffff;
-  box-shadow: 0 0 0 1.5px rgba(0, 121, 107, 0.24), 0 14px 28px -16px rgba(7, 63, 54, 0.24);
+  border: 3px solid #ffffff;
+  background: #f5faf8;
+  box-shadow: 0 14px 28px -16px rgba(4, 59, 52, 0.28);
+}
+
+.person-card.rank-faculty .portrait::after {
+  border-radius: 18px;
+}
+
+.person-card.rank-faculty .portrait img {
+  filter: none;
 }
 
 .person-card.rank-faculty .person-body {
@@ -587,6 +530,7 @@ html[lang=th] .person-card.rank-apex .person-name {
   font-size: 24px;
   font-weight: 400;
   letter-spacing: -0.02em;
+  color: var(--t950);
 }
 
 html[lang=th] .person-card.rank-faculty .person-name {
@@ -600,99 +544,117 @@ html[lang=th] .person-card.rank-faculty .person-name {
   color: var(--t700);
 }
 
-/* ---------- TIER 2 COLLABORATOR RANKED CARDS ---------- */
+/* ---------- TIER 2 COLLABORATORS ---------- */
 .person-card.rank-collab {
   grid-column: span 6;
   display: grid;
-  grid-template-columns: 186px 1fr;
-  min-height: 270px;
+  grid-template-columns: 168px 1fr;
+  min-height: 250px;
   background: #ffffff;
 }
 
 .person-card.rank-collab .portrait-col {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px 18px;
-  background: linear-gradient(180deg, #f6faf8 0%, #eef6f2 100%);
+  padding: 22px 16px;
+  background: #f4f9f7;
   border-right: 1px solid var(--line);
 }
 
 .person-card.rank-collab .portrait {
-  width: 136px;
-  height: 136px;
-  min-height: 136px;
+  width: 124px;
+  height: 140px;
+  min-height: 140px;
+  aspect-ratio: auto;
+  border-radius: 16px;
   margin: 0;
-  border: 5px solid #ffffff;
+  border: 3px solid #ffffff;
+  box-shadow: 0 12px 24px -16px rgba(4, 59, 52, 0.22);
+}
+
+.person-card.rank-collab .portrait::after {
+  border-radius: 16px;
+}
+
+.person-card.rank-collab .portrait img {
+  filter: none;
 }
 
 .person-card.rank-collab .person-body {
-  padding: 24px 24px 20px;
+  padding: 22px 24px 18px;
 }
 
 .person-card.rank-collab .person-name {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
 }
 
-/* ---------- TIER 3–5 RESEARCHER / STUDENT / INTERN CARDS ---------- */
+/* ---------- TIER 3–5 RESEARCHERS / STUDENTS / INTERNS ---------- */
 .person-card.group-card {
   grid-column: span 4;
-  background: linear-gradient(180deg, #ffffff 65%, #f6faf8 100%);
+  background: #ffffff;
+}
+
+.person-card.group-card .portrait {
+  width: 108px;
+  height: 108px;
+  min-height: 108px;
+  border-radius: 50%;
+  margin: 26px auto 0;
+  border: 4px solid #eef6f3;
+}
+
+.person-card.group-card .initials {
+  font-size: 34px;
+  color: var(--t700);
+}
+
+.person-card.group-card .photo-pending {
+  display: none;
 }
 
 .person-card.group-card .rank-badge {
   align-self: center;
-  margin-bottom: 10px;
-}
-
-.person-card.group-card .portrait {
-  width: 126px;
-  height: 126px;
-  min-height: 126px;
-  margin-top: 26px;
+  margin-bottom: 8px;
 }
 
 .person-card.group-card .person-body {
-  padding: 20px 24px 22px;
-  min-height: 210px;
+  padding: 18px 22px 20px;
+  min-height: 190px;
 }
 
 .person-card.group-card .person-name {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   text-align: center;
 }
 
-/* ---------- Shared Card Details & Expertise Pills ---------- */
+/* ---------- Clean Minimalist Expertise Tags & Footer ---------- */
 .expertise {
-  margin: 14px 0 16px;
+  margin: 14px 0 14px;
   gap: 6px;
 }
 
 .expertise span {
-  border-radius: 999px;
-  padding: 4px 10px;
+  border-radius: 8px;
+  padding: 4px 9px;
   font-size: 10.5px;
-  background: #f5faf8;
-  border-color: #d6e6e0;
-  color: #2f5b52;
+  font-weight: 500;
+  background: #f4f9f7;
+  border: 1px solid #dfece7;
+  color: #27534a;
 }
 
 .card-bottom {
-  border-top: 1px solid rgba(220, 230, 226, 0.85);
+  border-top: 1px solid #edf3f0;
   padding-top: 14px;
 }
 
 .card-email {
-  font-size: 11px;
+  font-size: 11.5px;
   align-items: center;
-  transition: color 0.2s;
-}
-
-.card-email:hover {
-  color: var(--t700);
+  color: var(--t800);
 }
 
 .profile-button {
@@ -700,7 +662,7 @@ html[lang=th] .person-card.rank-faculty .person-name {
   height: 36px;
   border-color: var(--t200);
   color: var(--t700);
-  transition: background 0.22s, color 0.22s, border-color 0.22s, transform 0.22s var(--ease-out);
+  transition: background 0.2s, color 0.2s, transform 0.2s var(--ease-out);
 }
 
 .profile-button:hover {
@@ -713,10 +675,10 @@ html[lang=th] .person-card.rank-faculty .person-name {
 .seo-profile-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 12px;
+  gap: 5px;
+  margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed rgba(200, 220, 214, 0.8);
+  border-top: 1px dashed #d7e5e0;
   font-size: 12px;
   font-weight: 600;
   color: var(--t700);
@@ -727,30 +689,28 @@ html[lang=th] .person-card.rank-faculty .person-name {
   font-size: 11px;
 }
 
-/* Story Tile & Closing Polish */
+/* Placeholder Portraits */
+.portrait.placeholder {
+  background: linear-gradient(145deg, #e4f2ed 0%, #cde7df 100%) !important;
+}
+
+.portrait.placeholder .photo-pending {
+  display: none;
+}
+
+/* Story Tile & Closing */
 .story-tile {
   grid-column: 1 / -1;
-  min-height: 260px;
+  min-height: 240px;
   border-radius: 24px;
-  padding: 36px 40px;
+  padding: 34px 38px;
 }
 
 .closing {
-  background: linear-gradient(130deg, #005b50 0%, #00796b 55%, #0c8577 100%);
+  background: linear-gradient(135deg, #043b34 0%, #00796b 60%, #0c8577 100%);
 }
 
-.round-link {
-  font-weight: 600;
-  transition: transform 0.25s var(--ease-out), background 0.25s, box-shadow 0.25s;
-}
-
-.round-link:hover {
-  transform: translateY(-2px);
-  background: #ffffff;
-  box-shadow: 0 14px 28px -12px rgba(0, 28, 24, 0.35);
-}
-
-/* ---------- Responsive Rules ---------- */
+/* ---------- Responsive (Tablet & Mobile — Crisp, Balanced, Zero Overflow!) ---------- */
 @media (max-width: 1150px) {
   .ranking-overview {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -758,11 +718,6 @@ html[lang=th] .person-card.rank-faculty .person-name {
 
   .person-card.rank-apex {
     grid-template-columns: 270px 1fr;
-  }
-
-  .person-card.rank-faculty,
-  .person-card.rank-collab {
-    grid-template-columns: 165px 1fr;
   }
 }
 
@@ -779,74 +734,144 @@ html[lang=th] .person-card.rank-faculty .person-name {
 }
 
 @media (max-width: 760px) {
-  .hero {
-    min-height: 500px;
-    height: auto;
-    padding-block: 110px 96px;
+  .container {
+    width: calc(100% - 32px);
   }
 
-  .hero-content {
-    position: relative;
-    top: auto;
-    left: auto;
-    transform: none;
-    margin: auto;
+  .header-inner {
+    width: calc(100% - 32px);
+  }
+
+  .toolbar-inner {
+    width: calc(100% - 32px);
+    padding: 8px 0 10px;
+    gap: 8px;
+  }
+
+  .section-nav {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .section-nav a {
+    font-size: 11px;
+    padding: 6px 11px;
+    min-height: 32px;
+  }
+
+  .search-field {
+    width: 100%;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0 12px;
+  }
+
+  .directory {
+    padding: 32px 0 72px;
+  }
+
+  .people-section {
+    scroll-margin-top: 190px;
+    margin-bottom: 56px;
+  }
+
+  .section-heading {
+    margin-bottom: 22px;
+    padding-bottom: 16px;
+  }
+
+  .section-heading h2 {
+    font-size: 32px;
+    max-width: 100%;
   }
 
   .ranking-overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin-bottom: 42px;
+    margin-bottom: 36px;
   }
 
   .rank-tier-pill.tier-apex {
     grid-column: 1 / -1;
   }
 
+  /* Mobile Apex & Faculty Cards: Clean studio banner top + crisp left-aligned body */
   .person-card.rank-apex,
   .person-card.rank-faculty,
   .person-card.rank-collab {
     display: flex;
     flex-direction: column;
     min-height: 0;
+    width: 100%;
   }
 
-  .person-card.rank-apex .portrait-col,
-  .person-card.rank-faculty .portrait-col,
-  .person-card.rank-collab .portrait-col {
+  .person-card.rank-apex .portrait-col {
+    padding: 28px 20px 24px;
     border-right: 0;
-    border-bottom: 1px solid rgba(220, 230, 226, 0.7);
-    padding: 28px 20px 22px;
   }
 
   .person-card.rank-apex .portrait {
-    width: 184px;
-    height: 184px;
-    min-height: 184px;
+    width: 156px;
+    height: 176px;
+    min-height: 176px;
+    border-radius: 18px;
+  }
+
+  .person-card.rank-faculty .portrait-col,
+  .person-card.rank-collab .portrait-col {
+    padding: 22px 20px 18px;
+    border-right: 0;
+    border-bottom: 1px solid #dfeae5;
+  }
+
+  .person-card.rank-faculty .portrait,
+  .person-card.rank-collab .portrait {
+    width: 128px;
+    height: 142px;
+    min-height: 142px;
+    border-radius: 16px;
   }
 
   .person-card.rank-apex .person-body,
   .person-card.rank-faculty .person-body,
   .person-card.rank-collab .person-body {
-    padding: 24px 22px;
+    padding: 22px 20px 20px;
+    text-align: left;
   }
 
   .person-card.rank-apex .rank-badge,
   .person-card.rank-faculty .rank-badge,
   .person-card.rank-collab .rank-badge {
-    align-self: center;
+    align-self: flex-start;
+  }
+
+  .person-card.rank-apex .person-name,
+  .person-card.rank-apex .academic-title,
+  .person-card.rank-apex .affiliation,
+  .person-card.rank-faculty .person-name,
+  .person-card.rank-faculty .academic-title,
+  .person-card.rank-faculty .affiliation,
+  .person-card.rank-collab .person-name,
+  .person-card.rank-collab .academic-title,
+  .person-card.rank-collab .affiliation {
+    text-align: left;
+  }
+
+  .person-card.rank-apex .expertise,
+  .person-card.rank-faculty .expertise,
+  .person-card.rank-collab .expertise {
+    justify-content: flex-start;
   }
 
   .person-card.group-card {
     grid-column: 1 / -1;
   }
 
-  .search-field {
-    border-radius: 12px;
-    margin-top: 6px;
-  }
-
   .story-tile {
-    padding: 28px;
+    padding: 26px 22px;
+    min-height: 220px;
   }
 }

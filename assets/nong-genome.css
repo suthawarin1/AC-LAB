@@ -195,56 +195,66 @@
   transform: translateY(-1px);
 }
 
-/* ---------- Floating Launcher Button ---------- */
+/* ---------- Floating Launcher Button (Compact Pure Circle) ---------- */
 .ng-fab {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 20px;
+  bottom: 20px;
   z-index: 9990;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 16px 7px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(178, 223, 219, 0.9);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: var(--ng-ink);
-  box-shadow: 0 18px 40px -14px rgba(4, 59, 52, 0.28);
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: transparent;
+  box-shadow: 0 12px 28px -8px rgba(4, 59, 52, 0.42), 0 0 0 1px rgba(0, 121, 107, 0.18);
   cursor: pointer;
   font: inherit;
-  transition: transform 0.28s var(--ng-ease), box-shadow 0.28s, border-color 0.2s;
+  transition: transform 0.28s var(--ng-ease), box-shadow 0.28s;
 }
 
 .ng-fab:hover {
-  transform: translateY(-3px);
-  border-color: var(--ng-teal-600);
-  box-shadow: 0 22px 46px -14px rgba(4, 59, 52, 0.34);
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 18px 36px -8px rgba(4, 59, 52, 0.5), 0 0 0 2px var(--ng-teal-600);
 }
 
 .ng-fab .ng-avatar {
-  width: 46px;
-  height: 46px;
-  filter: drop-shadow(0 4px 8px rgba(7, 63, 54, 0.16));
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: none;
 }
 
 .ng-fab-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.25;
+  display: none;
 }
 
-.ng-fab-text strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.ng-fab-text small {
-  font-size: 10px;
-  color: var(--ng-teal-700);
-  font-weight: 600;
+@media (hover: hover) {
+  .ng-fab::before {
+    content: attr(aria-label);
+    position: absolute;
+    right: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%) translateX(6px);
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: rgba(4, 59, 52, 0.94);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: 0 10px 24px -10px rgba(4, 59, 52, 0.45);
+    transition: opacity 0.22s var(--ng-ease), transform 0.22s var(--ng-ease);
+  }
+  .ng-fab:hover::before {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
 }
 
 /* ---------- Chat Drawer Backdrop & Panel ---------- */
@@ -710,9 +720,11 @@
   }
 
   .ng-fab {
-    right: 16px;
-    bottom: 16px;
-    padding: 6px 13px 6px 6px;
+    right: 14px;
+    bottom: 14px;
+    width: 52px;
+    height: 52px;
+    padding: 0;
   }
 
   .ng-drawer {
