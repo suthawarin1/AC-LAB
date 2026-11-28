@@ -506,15 +506,7 @@
 }
 
 .ng-mode-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 18px;
-  background: #eff7f5;
-  border-bottom: 1px solid var(--ng-line);
-  font-size: 11px;
-  color: var(--ng-muted);
+  display: none !important;
 }
 
 .ng-mode-status {
