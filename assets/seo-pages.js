@@ -70,11 +70,12 @@
     const detail = [S.local(settings.verifiedTitle, meta.lang), S.local(settings.verifiedAffiliation, meta.lang)].filter(Boolean);
     return `<!doctype html><html lang="${meta.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
       <link rel="stylesheet" href="${S.origin}/about/fonts/fonts.css"><link rel="stylesheet" href="${S.origin}/assets/seo.css">
-      <link rel="stylesheet" href="${S.origin}/assets/researcher.css"><title>${escape(meta.title)}</title>
+      <link rel="stylesheet" href="${S.origin}/assets/researcher.css"><link rel="stylesheet" href="${S.origin}/assets/site-upgrade.css">
+      <link rel="stylesheet" href="${S.origin}/assets/nong-genome.css"><title>${escape(meta.title)}</title>
       <script id="aclab-seo-context" type="application/json">${S.encoded({ page: 'team', lang: meta.lang, record: member.id, static: true })}</script>
       <script>window.ACLabSEOContext=JSON.parse(document.getElementById('aclab-seo-context').textContent)</script>
       <script src="${S.origin}/assets/supabase-config.js"></script><script src="${S.origin}/assets/site-data.js"></script>
-      <script src="${S.origin}/assets/seo-core.js"></script><script defer src="${S.origin}/assets/seo.js"></script></head><body>
+      <script src="${S.origin}/assets/seo-core.js"></script><script defer src="${S.origin}/assets/seo.js"></script><script defer src="${S.origin}/assets/nong-genome.js"></script></head><body>
       <a class="skip" href="#profile">${text('ข้ามไปยังเนื้อหา', 'Skip to content')}</a>
       <header><a class="brand" href="${S.pageURL(rows, 'main', meta.lang)}"><strong>The AC Lab</strong><small>Khon Kaen University</small></a><nav aria-label="${text('เมนูหลัก', 'Main navigation')}">${nav}</nav><div class="languages">${alternatives}</div></header>
       <main id="profile"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="${S.pageURL(rows, 'main', meta.lang)}">The AC Lab</a><span>/</span><a href="${S.pageURL(rows, 'team', meta.lang)}">${text('ทีมวิจัย', 'The Team')}</a><span>/</span><span>${escape(name)}</span></nav>

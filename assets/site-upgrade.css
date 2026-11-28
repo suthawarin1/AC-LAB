@@ -1,0 +1,118 @@
+/* ==========================================================================
+   The AC Lab — Unified Minimalist Botanical-Teal Refinement (All Pages)
+   Gently elevates headers, cards, controls, focus & footers across subwebs.
+   ========================================================================== */
+
+:root {
+  --ac-teal-50: #e0f2f1;
+  --ac-teal-100: #b2dfdb;
+  --ac-teal-200: #80cbc4;
+  --ac-teal-600: #00897b;
+  --ac-teal-700: #00796b;
+  --ac-teal-800: #005b50;
+  --ac-ink: #123c38;
+  --ac-line: #dce9e5;
+  --ac-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth glass sticky header across subwebs */
+header.site-header,
+body > header {
+  background: rgba(252, 253, 251, 0.9) !important;
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  border-bottom: 1px solid rgba(220, 233, 229, 0.85);
+}
+
+.aclab-logo {
+  box-shadow: 0 0 0 1px rgba(0, 121, 107, 0.12);
+  transition: transform 0.3s var(--ac-ease);
+}
+
+a:hover .aclab-logo {
+  transform: scale(1.04);
+}
+
+/* Sleek pill language switcher across subwebs */
+.locale-switch,
+.language-switch,
+.lang-switch {
+  background: rgba(224, 242, 241, 0.62);
+  border: 1px solid rgba(178, 223, 219, 0.72);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.locale-switch span,
+.language-switch span,
+.lang-switch span {
+  display: none;
+}
+
+.locale-switch button,
+.language-switch button,
+.lang-switch button {
+  min-height: 28px;
+  min-width: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.locale-switch button[aria-pressed="true"],
+.language-switch button[aria-pressed="true"],
+.lang-switch button[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--ac-teal-800);
+  box-shadow: 0 2px 8px rgba(0, 89, 79, 0.12);
+}
+
+/* Dropdown & card polish */
+.reward-menu {
+  border-radius: 16px;
+  padding: 8px;
+  box-shadow: 0 22px 48px -18px rgba(4, 59, 52, 0.18);
+}
+
+.reward-menu a {
+  border-radius: 10px;
+  transition: background 0.18s, color 0.18s;
+}
+
+.research-card,
+.contact-card,
+.paper-row,
+.grant-card,
+.award-card,
+.patent-card,
+.post-card,
+.article-card {
+  transition: transform 0.3s var(--ac-ease), box-shadow 0.3s var(--ac-ease), border-color 0.25s;
+}
+
+.research-card:hover,
+.contact-card:hover,
+.grant-card:hover,
+.award-card:hover,
+.patent-card:hover,
+.post-card:hover,
+.article-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -22px rgba(7, 63, 54, 0.18);
+}
+
+/* Researcher profile pages (/th/people/*, /en/people/*) polish */
+.profile-hero .portrait {
+  box-shadow: 0 0 0 2px rgba(154, 116, 56, 0.32), 0 20px 44px -20px rgba(7, 63, 54, 0.25);
+}
+
+.button-link {
+  transition: transform 0.22s var(--ac-ease), background 0.22s, box-shadow 0.22s;
+}
+
+.button-link:hover {
+  transform: translateY(-2px);
+  background: var(--ac-teal-800);
+  box-shadow: 0 12px 24px -12px rgba(0, 91, 80, 0.45);
+}

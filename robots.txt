@@ -1,3 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /manager/
+Disallow: /manager.html
+Disallow: /team/manager.html
+Disallow: /req-manager/
+Disallow: /staff/
+Disallow: /student/
+
 Sitemap: https://theaclab.in.th/sitemap.xml

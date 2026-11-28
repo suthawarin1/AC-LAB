@@ -58,7 +58,7 @@ const issues = S.validate(rows);
 if(issues.length) throw new Error('SEO validation failed:\n'+issues.join('\n'));
 await fs.rm(output,{recursive:true,force:true});
 await fs.mkdir(output,{recursive:true});
-const publicFiles = new Set([...manifest.files,'manager.html','CNAME','404.html']);
+const publicFiles = new Set([...manifest.files,'manager.html','CNAME','404.html','site.webmanifest']);
 for(const path of publicFiles){
   const file=resolve(sourceRoot,path);
   if(!file.startsWith(sourceRoot+sep))throw new Error('Invalid public path');
@@ -92,7 +92,7 @@ for(const [page,[path]] of Object.entries(S.pages)){
 }
 await fs.writeFile(resolve(output,'sitemap.xml'),S.sitemap(rows,entries));
 if (S.branding(rows).logoSvg) await fs.writeFile(resolve(output,'assets/aclab-logo-current.svg'),S.branding(rows).logoSvg);
-await fs.writeFile(resolve(output,'robots.txt'),'User-agent: *\nAllow: /\nSitemap: https://theaclab.in.th/sitemap.xml\n');
+await fs.writeFile(resolve(output,'robots.txt'),'User-agent: *\nAllow: /\nDisallow: /manager/\nDisallow: /manager.html\nDisallow: /team/manager.html\nDisallow: /req-manager/\nDisallow: /staff/\nDisallow: /student/\n\nSitemap: https://theaclab.in.th/sitemap.xml\n');
 await fs.writeFile(resolve(output,'.nojekyll'),'');
 const report={mode:offline?'offline-snapshot':process.env.ACLAB_SEO_ROWS?'captured-public-supabase':'published-supabase',fallbackPages,entries:JSON.parse(JSON.stringify(entries)),profiles:S.people(rows).map(p=>({id:p.id,name:p.name,source:S.person(p).verificationSource})),articles:S.articles(rows).map(p=>p.id)};
 await fs.mkdir(resolve(sourceRoot,'seo'),{recursive:true});
