@@ -185,6 +185,7 @@
       if (token !== opening) return;
       $('editor').hidden = false;
       render();
+      document.dispatchEvent(new CustomEvent('aclab:manager-page', { detail: { page, mode, group } }));
     } catch (error) {
       if (token === opening) say(error.message, true);
     }
@@ -217,6 +218,7 @@
     renderFields();
     updateStatus();
     updatePreview(options);
+    document.dispatchEvent(new CustomEvent('aclab:manager-render', { detail: { page: active, mode, group } }));
   }
 
   function searchText(value) {
@@ -694,7 +696,54 @@
     const page = pages.find(item => item.id === active?.id) ?? pages[0];
     active = null;
     await openPage(page);
+    document.dispatchEvent(new CustomEvent('aclab:manager-ready', { detail: { email: session.email, pages } }));
   }
+
+  // Safe bridge for Nong Genome Admin Copilot & keyboard shortcuts
+  window.ACLabManagerStudio = {
+    isSignedIn: () => signedIn,
+    getActiveContext: () => {
+      const entry = activeDraft();
+      if (!active || !entry) return null;
+      return {
+        pageId: active.id,
+        pageTitleTh: active.label?.th || active.id,
+        pageTitleEn: active.label?.en || active.id,
+        mode,
+        group,
+        dirty: Boolean(entry.dirty),
+        dirtyPagesCount: [...drafts.values()].filter(e => e.dirty).length,
+        settings: entry.draft?.settings || {},
+      };
+    },
+    addPublicationRecord: (paper) => {
+      if (!active || active.id !== 'publication') return false;
+      const entry = activeDraft();
+      if (!entry || !Array.isArray(entry.draft?.settings?.papers)) return false;
+      entry.draft.settings.papers.unshift(paper);
+      group = 'papers';
+      mode = 'settings';
+      mark();
+      render();
+      say('นำเข้าเปเปอร์จาก DOI เข้ารายการฉบับร่างแล้ว — กด "บันทึกและเผยแพร่" เพื่อขึ้นเว็บจริง');
+      return true;
+    },
+    triggerSave: () => save(),
+    openPageById: (id) => {
+      const target = pages.find(p => p.id === id);
+      if (target) return openPage(target);
+      return null;
+    },
+  };
+
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if (signedIn && activeDraft()?.dirty) {
+        event.preventDefault();
+        save();
+      }
+    }
+  });
 
   $('login-form').addEventListener('submit', async event => {
     event.preventDefault();
