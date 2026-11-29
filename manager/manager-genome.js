@@ -255,18 +255,258 @@
   }
 
   // =========================================================================
-  // 2. Inline Bilingual AI Helper (TH <-> EN & Polish) on Every Localized Field!
+  // 2. Inline AI Writing, Brainstorming & Direct Replacement on EVERY Field!
   // =========================================================================
-  function setInputValueAndNotify(input, val) {
-    input.value = val;
+  let lastFocusedInput = null;
+  let lastFocusedLabel = '';
+
+  function setInputValueAndNotify(input, val, append = false) {
+    const next = append && input.value.trim() ? `${input.value.trim()}\n${val}` : val;
+    input.value = next;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    input.classList.remove('mg-filled-flash');
+    void input.offsetWidth;
+    input.classList.add('mg-filled-flash');
+  }
+
+  function extractJsonBlock(raw) {
+    const s = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    try { return JSON.parse(s); } catch (_) {}
+    const arrMatch = s.match(/\[[\s\S]*\]/);
+    if (arrMatch) {
+      try { return JSON.parse(arrMatch[0]); } catch (_) {}
+    }
+    const objMatch = s.match(/\{[\s\S]*\}/);
+    if (objMatch) {
+      try { return JSON.parse(objMatch[0]); } catch (_) {}
+    }
+    return null;
+  }
+
+  function collectNearbyContext(container) {
+    const ctx = window.ACLabManagerStudio?.getActiveContext?.();
+    const record = container.closest('.record-body, .object-card, #editor-fields');
+    const hints = [];
+    if (ctx) hints.push(`Page: ${ctx.pageTitleTh} (${ctx.pageTitleEn}) / Section: ${ctx.group}`);
+    if (record) {
+      record.querySelectorAll('input[type="text"], textarea').forEach((el) => {
+        const v = el.value.trim();
+        if (v && v.length < 160 && hints.length < 5) hints.push(v);
+      });
+    }
+    return hints.join(' | ');
+  }
+
+  function toggleBrainstormBox(hostEl, opts) {
+    const existing = hostEl.querySelector('.mg-brainstorm-box');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+
+    const box = document.createElement('div');
+    box.className = 'mg-brainstorm-box';
+    let selectedTone = 'academic';
+
+    const tones = [
+      ['academic', 'ทางการ / วิชาการ'],
+      ['friendly', 'อบอุ่น เข้าถึงง่าย'],
+      ['concise', 'สั้นกระชับ โดดเด่น'],
+      ['creative', 'สร้างสรรค์ น่าสนใจ'],
+    ];
+
+    box.innerHTML = `
+      <div class="mg-bs-top">
+        <span class="mg-bs-title"><img src="${LOGO_SRC}" alt="">ให้น้อง Genome ช่วยคิดคำสำหรับ "${opts.fieldName}"</span>
+        <button type="button" class="mg-bs-close" aria-label="ปิด">×</button>
+      </div>
+      <div class="mg-bs-tones" role="group" aria-label="สไตล์ภาษา"></div>
+      <div class="mg-bs-row">
+        <input type="text" class="mg-bs-prompt" placeholder="บอกไอเดียสั้นๆ (หรือปล่อยว่างให้น้องคิดให้ 3 แบบจากบริบทหน้านี้เลย)...">
+        <button type="button" class="button primary tiny mg-bs-go">✦ คิดคำให้ 3 แบบ</button>
+      </div>
+      <div class="mg-bs-results"></div>`;
+
+    const tonesWrap = box.querySelector('.mg-bs-tones');
+    tones.forEach(([key, label]) => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'mg-tone-pill';
+      pill.textContent = label;
+      pill.setAttribute('aria-pressed', String(key === selectedTone));
+      pill.addEventListener('click', () => {
+        selectedTone = key;
+        tonesWrap.querySelectorAll('.mg-tone-pill').forEach(p => p.setAttribute('aria-pressed', String(p === pill)));
+      });
+      tonesWrap.append(pill);
+    });
+
+    const promptInput = box.querySelector('.mg-bs-prompt');
+    const goBtn = box.querySelector('.mg-bs-go');
+    const resultsWrap = box.querySelector('.mg-bs-results');
+
+    box.querySelector('.mg-bs-close').addEventListener('click', () => box.remove());
+
+    const generateIdeas = async () => {
+      const idea = promptInput.value.trim();
+      const toneLabel = tones.find(t => t[0] === selectedTone)?.[1] || 'วิชาการ';
+      const nearby = collectNearbyContext(hostEl);
+      const currentVal = opts.bilingual
+        ? `TH: "${opts.thInput.value.trim()}" | EN: "${opts.enInput.value.trim()}"`
+        : `"${opts.singleInput.value.trim()}"`;
+
+      goBtn.disabled = true;
+      goBtn.textContent = 'กำลังคิดคำ…';
+      resultsWrap.innerHTML = `<div class="mg-bs-opt-text" style="color:#52706b;">น้อง Genome กำลังช่วยคิดตัวเลือกให้ 3 แบบนะคะ…</div>`;
+
+      try {
+        const prompt = opts.bilingual
+          ? [
+              `คุณเป็นผู้ช่วยเขียนคอนเทนต์ให้ผู้ดูแลเว็บ The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น)`,
+              `กรุณาคิดข้อความ 3 ตัวเลือกที่แตกต่างกัน (ทั้งภาษาไทยและภาษาอังกฤษ) สำหรับช่อง "${opts.fieldName}"`,
+              `สไตล์ที่ต้องการ: ${toneLabel}`,
+              idea ? `ไอเดียจากผู้ใช้: ${idea}` : `ผู้ใช้ยังคิดไม่ออก ให้คิดข้อความที่เหมาะสมและน่าสนใจให้เองจากบริบทหน้านี้`,
+              `บริบทในหน้า: ${nearby}`,
+              `ข้อความเดิมในช่อง (ถ้ามี): ${currentVal}`,
+              `ตอบเป็น JSON Array เท่านั้น รูปแบบ: [{"th":"...","en":"..."},{"th":"...","en":"..."},{"th":"...","en":"..."}] ห้ามใส่คำอธิบายอื่นนอก JSON`,
+            ].join('\n')
+          : [
+              `คุณเป็นผู้ช่วยเขียนคอนเทนต์ให้ผู้ดูแลเว็บ The AC Lab (คณะวิทยาศาสตร์ มหาวิทยาลัยขอนแก่น)`,
+              `กรุณาคิดข้อความ 3 ตัวเลือกที่แตกต่างกันสำหรับช่อง "${opts.fieldName}" (ใช้ภาษาให้ตรงกับบริบทหรือภาษาไทยหากไม่ได้ระบุ)`,
+              `สไตล์ที่ต้องการ: ${toneLabel}`,
+              idea ? `ไอเดียจากผู้ใช้: ${idea}` : `ผู้ใช้ยังคิดไม่ออก ให้คิดข้อความที่เหมาะสมให้เองจากบริบท`,
+              `บริบทในหน้า: ${nearby}`,
+              `ข้อความเดิมในช่อง (ถ้ามี): ${currentVal}`,
+              `ตอบเป็น JSON Array ของข้อความ 3 ตัวเลือกเท่านั้น รูปแบบ: ["ตัวเลือก 1","ตัวเลือก 2","ตัวเลือก 3"] ห้ามใส่คำอธิบายอื่นนอก JSON`,
+            ].join('\n');
+
+        const { answer } = await callNongGenomeAI(prompt);
+        const parsed = extractJsonBlock(answer);
+        let items = [];
+
+        if (opts.bilingual) {
+          if (Array.isArray(parsed)) {
+            items = parsed.filter(x => x && (x.th || x.en)).slice(0, 3);
+          }
+          if (!items.length && answer) {
+            items = [{ th: answer.trim(), en: '' }];
+          }
+        } else {
+          if (Array.isArray(parsed)) {
+            items = parsed.map(x => typeof x === 'string' ? x : (x?.th || x?.en || x?.text || '')).filter(Boolean).slice(0, 3);
+          }
+          if (!items.length && answer) {
+            items = answer.split(/\n(?=\d+[.)]\s|- )/).map(s => s.replace(/^\d+[.)]\s*|^-\s*/, '').trim()).filter(Boolean).slice(0, 3);
+          }
+        }
+
+        resultsWrap.replaceChildren();
+        items.forEach((item, idx) => {
+          const card = document.createElement('div');
+          card.className = 'mg-bs-option';
+
+          if (opts.bilingual) {
+            const thDiv = document.createElement('div');
+            thDiv.className = 'mg-bs-opt-text';
+            thDiv.textContent = `${idx + 1}. ${item.th || ''}`;
+            card.append(thDiv);
+            if (item.en) {
+              const enDiv = document.createElement('div');
+              enDiv.className = 'mg-bs-opt-en';
+              enDiv.textContent = item.en;
+              card.append(enDiv);
+            }
+            const acts = document.createElement('div');
+            acts.className = 'mg-bs-opt-actions';
+            const applyBoth = document.createElement('button');
+            applyBoth.type = 'button';
+            applyBoth.className = 'mg-mini-ai is-accent';
+            applyBoth.textContent = '✓ แทนที่ทั้ง TH + EN';
+            applyBoth.addEventListener('click', () => {
+              if (item.th) setInputValueAndNotify(opts.thInput, item.th);
+              if (item.en) setInputValueAndNotify(opts.enInput, item.en);
+              box.remove();
+            });
+            acts.append(applyBoth);
+            if (item.th) {
+              const applyTh = document.createElement('button');
+              applyTh.type = 'button';
+              applyTh.className = 'mg-mini-ai';
+              applyTh.textContent = 'ใส่เฉพาะ TH';
+              applyTh.addEventListener('click', () => { setInputValueAndNotify(opts.thInput, item.th); box.remove(); });
+              acts.append(applyTh);
+            }
+            if (item.en) {
+              const applyEn = document.createElement('button');
+              applyEn.type = 'button';
+              applyEn.className = 'mg-mini-ai';
+              applyEn.textContent = 'ใส่เฉพาะ EN';
+              applyEn.addEventListener('click', () => { setInputValueAndNotify(opts.enInput, item.en); box.remove(); });
+              acts.append(applyEn);
+            }
+            card.append(acts);
+          } else {
+            const txtDiv = document.createElement('div');
+            txtDiv.className = 'mg-bs-opt-text';
+            txtDiv.textContent = `${idx + 1}. ${item}`;
+            card.append(txtDiv);
+            const acts = document.createElement('div');
+            acts.className = 'mg-bs-opt-actions';
+            const rep = document.createElement('button');
+            rep.type = 'button';
+            rep.className = 'mg-mini-ai is-accent';
+            rep.textContent = '✓ แทนที่ลงช่องนี้';
+            rep.addEventListener('click', () => { setInputValueAndNotify(opts.singleInput, item, false); box.remove(); });
+            const app = document.createElement('button');
+            app.type = 'button';
+            app.className = 'mg-mini-ai';
+            app.textContent = '+ ต่อท้ายข้อความเดิม';
+            app.addEventListener('click', () => { setInputValueAndNotify(opts.singleInput, item, true); box.remove(); });
+            acts.append(rep, app);
+            card.append(acts);
+          }
+
+          resultsWrap.append(card);
+        });
+      } catch (err) {
+        resultsWrap.innerHTML = `<div class="mg-bs-opt-text" style="color:#a12b2b;">คิดคำไม่สำเร็จชั่วคราว: ${err.message}</div>`;
+      } finally {
+        goBtn.disabled = false;
+        goBtn.textContent = '↺ คิดชุดใหม่ 3 แบบ';
+      }
+    };
+
+    goBtn.addEventListener('click', generateIdeas);
+    promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        generateIdeas();
+      }
+    });
+
+    hostEl.append(box);
+    setTimeout(() => promptInput.focus(), 60);
   }
 
   function enhanceLocalizedFields() {
     const fieldsRoot = document.getElementById('editor-fields');
     if (!fieldsRoot) return;
 
+    // Track last focused input/textarea so Copilot Chat can also directly replace into it!
+    fieldsRoot.querySelectorAll('input:not([type="checkbox"]):not([type="file"]):not([type="number"]), textarea').forEach((inp) => {
+      if (inp.dataset.mgTracked) return;
+      inp.dataset.mgTracked = '1';
+      inp.addEventListener('focus', () => {
+        lastFocusedInput = inp;
+        const lbl = inp.closest('fieldset.localized')?.querySelector('legend')?.textContent
+          || inp.closest('label.field')?.querySelector('span')?.textContent
+          || 'ช่องข้อความ';
+        lastFocusedLabel = lbl.trim().slice(0, 32);
+      });
+    });
+
+    // A. Bilingual <fieldset class="localized"> blocks
     fieldsRoot.querySelectorAll('fieldset.localized').forEach((fs) => {
       if (fs.querySelector('.mg-inline-ai')) return;
       const inputs = [...fs.querySelectorAll('input:not([type="checkbox"]):not([type="file"]), textarea')];
@@ -278,10 +518,10 @@
       const bar = document.createElement('div');
       bar.className = 'mg-inline-ai';
 
-      const makeBtn = (label, handler) => {
+      const makeBtn = (label, handler, cls = 'mg-mini-ai') => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'mg-mini-ai';
+        b.className = cls;
         b.textContent = label;
         b.addEventListener('click', () => handler(b));
         return b;
@@ -333,11 +573,37 @@
       };
 
       bar.append(
-        makeBtn('✦ ไทย → EN', (b) => runTranslate(b, 'th2en')),
-        makeBtn('✦ EN → ไทย', (b) => runTranslate(b, 'en2th')),
-        makeBtn('✦ เกลาภาษา', (b) => runPolish(b)),
+        makeBtn('✦ ช่วยคิดคำ (TH+EN)', () => toggleBrainstormBox(fs, { bilingual: true, thInput, enInput, fieldName }), 'mg-mini-ai is-accent'),
+        makeBtn('ไทย → EN', (b) => runTranslate(b, 'th2en')),
+        makeBtn('EN → ไทย', (b) => runTranslate(b, 'en2th')),
+        makeBtn('เกลาภาษา', (b) => runPolish(b)),
       );
       fs.append(bar);
+    });
+
+    // B. Single-language text / textarea fields (not inside localized fieldset, not technical URL/ID/date/email)
+    fieldsRoot.querySelectorAll('label.field').forEach((lbl) => {
+      if (lbl.closest('fieldset.localized') || lbl.querySelector('.mg-single-ai-btn')) return;
+      const inp = lbl.querySelector('textarea, input[type="text"], input:not([type])');
+      if (!inp) return;
+      const titleSpan = lbl.querySelector(':scope > span:first-child');
+      const fieldName = titleSpan?.textContent?.trim() || '';
+      if (!fieldName || /^(?:รหัส|ลิงก์|พาธ|อีเมล|วันที่|ปี|DOI|PMID|PMCID|Slug|Canonical|จุดโฟกัส|ตำแหน่ง|ขยายภาพ|เวลาสลับ|เลขที่)/i.test(fieldName)) return;
+
+      const head = document.createElement('span');
+      head.className = 'mg-field-head';
+      const txt = document.createElement('span');
+      txt.textContent = fieldName;
+      const aiBtn = document.createElement('button');
+      aiBtn.type = 'button';
+      aiBtn.className = 'mg-mini-ai mg-single-ai-btn';
+      aiBtn.textContent = '✦ น้อง Genome ช่วยคิดคำ';
+      aiBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleBrainstormBox(lbl, { bilingual: false, singleInput: inp, fieldName });
+      });
+      head.append(txt, aiBtn);
+      titleSpan.replaceWith(head);
     });
   }
 
@@ -629,8 +895,41 @@
 
     try {
       const { answer } = await callNongGenomeAI(q, chatHistory);
-      bMsg.textContent = answer || 'ขออภัยค่ะ ลองถามใหม่อีกครั้งนะคะ';
-      chatHistory.push({ role: 'user', text: q }, { role: 'model', text: bMsg.textContent });
+      const replyText = answer || 'ขออภัยค่ะ ลองถามใหม่อีกครั้งนะคะ';
+      bMsg.textContent = replyText;
+
+      // Add 1-click Copy + Replace directly into the last focused CMS field!
+      const actBar = document.createElement('div');
+      actBar.className = 'mg-chat-actions';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'mg-mini-ai';
+      copyBtn.textContent = 'คัดลอกข้อความ';
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(replyText);
+          copyBtn.textContent = 'คัดลอกแล้ว ✓';
+          setTimeout(() => { copyBtn.textContent = 'คัดลอกข้อความ'; }, 1600);
+        } catch (_) {}
+      });
+      actBar.append(copyBtn);
+
+      if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+        const repBtn = document.createElement('button');
+        repBtn.type = 'button';
+        repBtn.className = 'mg-mini-ai is-accent';
+        repBtn.textContent = `↳ แทนที่ลงช่อง "${lastFocusedLabel || 'ล่าสุด'}"`;
+        repBtn.addEventListener('click', () => {
+          setInputValueAndNotify(lastFocusedInput, replyText, false);
+          repBtn.textContent = 'แทนที่ลงช่องแล้ว ✓';
+          setTimeout(() => { repBtn.textContent = `↳ แทนที่ลงช่อง "${lastFocusedLabel || 'ล่าสุด'}"`; }, 1800);
+        });
+        actBar.append(repBtn);
+      }
+
+      bMsg.append(actBar);
+      chatHistory.push({ role: 'user', text: q }, { role: 'model', text: replyText });
     } catch (err) {
       bMsg.textContent = `เชื่อมต่อ น้อง Genome ไม่ได้ชั่วคราว: ${err.message}`;
     } finally {
